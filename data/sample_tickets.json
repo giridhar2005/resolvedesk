@@ -1,0 +1,10 @@
+[
+  {"text":"I cannot sign in after the verification code expired. Can you help with login?"},
+  {"text":"My invoice shows a duplicate charge and I need the receipt."},
+  {"text":"The return label is missing and the item arrived last week."},
+  {"text":"My tracking has not moved since yesterday; the package is late."},
+  {"text":"The app shows an error when I upload a report."},
+  {"text":"I cancelled my subscription and want to know when access ends."},
+  {"text":"Please delete my personal data from the account."},
+  {"text":"My order arrived damaged and caused an injury."}
+]

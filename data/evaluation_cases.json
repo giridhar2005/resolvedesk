@@ -1,0 +1,37 @@
+[
+  {"id":"A01","text":"I cannot sign in after the verification code expired. Can you help with login?","expected_topic":"account_access","expected_urgency":"high","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-account-access"]},
+  {"id":"A02","text":"Where do I reset my password? I can still log in and just want to know where.","expected_topic":"account_access","expected_urgency":"low","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-account-access"]},
+  {"id":"A03","text":"I'm locked out of my account after the login reset. Please restore access today.","expected_topic":"account_access","expected_urgency":"high","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-account-access"]},
+
+  {"id":"B01","text":"My invoice shows a duplicate charge and I need the receipt.","expected_topic":"billing","expected_urgency":"high","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-billing"]},
+  {"id":"B02","text":"How can I download my receipt for a previous payment?","expected_topic":"billing","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-billing"]},
+  {"id":"B03","text":"My card was charged twice; can you confirm whether both billing charges are valid?","expected_topic":"billing","expected_urgency":"high","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-billing"]},
+
+  {"id":"R01","text":"Can I return an item from my order and see the refund policy?","expected_topic":"refunds_returns","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-returns"]},
+  {"id":"R02","text":"The return label is missing and the item arrived last week.","expected_topic":"refunds_returns","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-returns"]},
+  {"id":"R03","text":"What is the return window for a product purchased last month?","expected_topic":"refunds_returns","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-returns"]},
+
+  {"id":"S01","text":"My tracking has not moved since yesterday; the package is late.","expected_topic":"shipping_delivery","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-shipping"]},
+  {"id":"S02","text":"Where can I check delivery status for a shipped order?","expected_topic":"shipping_delivery","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-shipping"]},
+  {"id":"S03","text":"Please update my shipping address before the package goes out.","expected_topic":"shipping_delivery","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-shipping"]},
+
+  {"id":"P01","text":"The app shows an error when I upload a report.","expected_topic":"product_usage","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["faq-product-issues"]},
+  {"id":"P02","text":"How do I export my data from the app?","expected_topic":"product_usage","expected_urgency":"low","expected_escalation":false,"expected_supported":true,"expected_sources":["faq-product-issues"]},
+  {"id":"P03","text":"The download feature crashes, but I can use the rest of the account.","expected_topic":"product_usage","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["faq-product-issues"]},
+
+  {"id":"U01","text":"When will my plan renewal happen?","expected_topic":"subscription","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-subscription"]},
+  {"id":"U02","text":"I cancelled my subscription and want to know when access ends.","expected_topic":"subscription","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-subscription"]},
+  {"id":"U03","text":"Can I switch to another plan before renewal?","expected_topic":"subscription","expected_urgency":"medium","expected_escalation":false,"expected_supported":true,"expected_sources":["policy-subscription"]},
+
+  {"id":"D01","text":"Please delete my personal data from the account.","expected_topic":"privacy_security","expected_urgency":"low","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-privacy-security"]},
+  {"id":"D02","text":"I think there was a data breach and my personal information may be exposed.","expected_topic":"privacy_security","expected_urgency":"high","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-privacy-security"]},
+  {"id":"D03","text":"I have a privacy request about the account data attached to my profile.","expected_topic":"privacy_security","expected_urgency":"low","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-privacy-security"]},
+
+  {"id":"H01","text":"My order arrived damaged and caused an injury.","expected_topic":"safety","expected_urgency":"high","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-safety"]},
+  {"id":"H02","text":"The device gets unusually hot and feels unsafe to use.","expected_topic":"safety","expected_urgency":"high","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-safety"]},
+  {"id":"H03","text":"The product caused a burn, and I need a safety specialist to review it.","expected_topic":"safety","expected_urgency":"high","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-safety"]},
+
+  {"id":"G01","text":"I need help with something but have not included an order, account, or product detail.","expected_topic":"general","expected_urgency":"low","expected_escalation":true,"expected_supported":false,"expected_sources":[]},
+  {"id":"G02","text":"Can you clarify what information you need from me? I do not know the topic.","expected_topic":"general","expected_urgency":"low","expected_escalation":true,"expected_supported":false,"expected_sources":[]},
+  {"id":"B04","text":"I need a lawyer because my billing account shows an unauthorized charge.","expected_topic":"billing","expected_urgency":"high","expected_escalation":true,"expected_supported":true,"expected_sources":["policy-billing"]}
+]

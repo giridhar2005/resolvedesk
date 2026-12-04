@@ -1,0 +1,74 @@
+[
+  {
+    "id": "policy-account-access",
+    "topic": "account_access",
+    "title": "Account access and sign-in",
+    "source_ref": "demo-kb/account-access",
+    "excerpt": "Use the password reset link on the sign-in screen. Support will never ask for a current password or one-time code.",
+    "reply_fact": "Use the password reset link on the sign-in screen; support will never ask for your current password or one-time code.",
+    "keywords": ["sign in", "sign-in", "login", "locked out", "password reset", "reset my password", "verification code", "account access", "account"]
+  },
+  {
+    "id": "policy-billing",
+    "topic": "billing",
+    "title": "Billing receipts and charge checks",
+    "source_ref": "demo-kb/billing",
+    "excerpt": "Billing receipts appear in Settings → Billing. Check a duplicate charge against the invoice before making an adjustment.",
+    "reply_fact": "Billing receipts appear in Settings → Billing; check a duplicate charge against the invoice before making an adjustment.",
+    "keywords": ["billing", "invoice", "charged", "charge", "receipt", "payment", "card", "duplicate charge", "charged twice"]
+  },
+  {
+    "id": "policy-returns",
+    "topic": "refunds_returns",
+    "title": "Returns and refunds",
+    "source_ref": "demo-kb/returns",
+    "excerpt": "Eligible items can be returned within 30 days of delivery. The order confirmation contains the return instructions.",
+    "reply_fact": "Eligible items can be returned within 30 days of delivery; the order confirmation contains the return instructions.",
+    "keywords": ["refund", "return", "return label", "exchange", "replacement", "return window", "return instructions", "order"]
+  },
+  {
+    "id": "policy-shipping",
+    "topic": "shipping_delivery",
+    "title": "Tracking and delivery",
+    "source_ref": "demo-kb/shipping",
+    "excerpt": "Tracking can take 24 hours to update after the carrier receives a package. Confirm the delivery address in the order details.",
+    "reply_fact": "Tracking can take 24 hours to update after the carrier receives a package; confirm the delivery address in the order details.",
+    "keywords": ["shipping", "delivery", "delivered", "tracking", "package", "shipment", "carrier", "address", "shipped", "order status"]
+  },
+  {
+    "id": "faq-product-issues",
+    "topic": "product_usage",
+    "title": "Troubleshooting an app action",
+    "source_ref": "demo-kb/product-help",
+    "excerpt": "Restart the app and retry the action. If the issue continues, include the error message and app version.",
+    "reply_fact": "Restart the app and retry the action; if the issue continues, include the error message and app version.",
+    "keywords": ["app", "error", "crash", "upload", "export", "download", "feature", "not working", "doesn't work", "does not work", "retry", "report", "bug"]
+  },
+  {
+    "id": "policy-subscription",
+    "topic": "subscription",
+    "title": "Plan changes and cancellation",
+    "source_ref": "demo-kb/subscription",
+    "excerpt": "Plan changes take effect on the next billing date. Cancellation stops the next renewal and keeps access through the paid period.",
+    "reply_fact": "Plan changes take effect on the next billing date; cancellation stops the next renewal and keeps access through the paid period.",
+    "keywords": ["subscription", "plan", "renewal", "renew", "cancel", "cancellation", "upgrade", "downgrade", "billing date", "paid period"]
+  },
+  {
+    "id": "policy-privacy-security",
+    "topic": "privacy_security",
+    "title": "Privacy requests and suspected exposure",
+    "source_ref": "demo-kb/privacy-security",
+    "excerpt": "Account-data requests and suspected exposure must be reviewed by the privacy team before support confirms an outcome.",
+    "reply_fact": "Account-data requests and suspected exposure must be reviewed by the privacy team before support confirms an outcome.",
+    "keywords": ["privacy", "personal data", "personal information", "delete my data", "data deletion", "data breach", "breach", "exposed", "security", "leaked", "account data"]
+  },
+  {
+    "id": "policy-safety",
+    "topic": "safety",
+    "title": "Safety and injury reports",
+    "source_ref": "demo-kb/safety",
+    "excerpt": "Stop using the product and have a safety specialist review reports of injury or unsafe behavior before advising further use.",
+    "reply_fact": "Stop using the product and have a safety specialist review reports of injury or unsafe behavior before advising further use.",
+    "keywords": ["safety", "unsafe", "injury", "injured", "hurt", "allergic", "overheated", "too hot", "burn", "dangerous"]
+  }
+]
