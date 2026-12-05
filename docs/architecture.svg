@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">ResolveDesk request and approval flow</title>
+  <desc id="desc">A local browser sends a ticket to the Python API. The API calls injected classifier and policy retrieval plugins to create a cited draft. Flagged tickets require specialist review. A separate human approval writes only to the local mock destination. Each step is recorded in the SQLite audit log.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#55708e"/></marker>
+    <style>
+      .bg{fill:#f4f7fb}.card{fill:#fff;stroke:#cbd6e2;stroke-width:2}.accent{fill:#e8f1ff;stroke:#5c8fe8}.warm{fill:#fff3df;stroke:#d9a64b}.green{fill:#e8f5ed;stroke:#65a880}.title{font:700 22px system-ui,sans-serif;fill:#14263d}.body{font:16px system-ui,sans-serif;fill:#34465d}.small{font:14px system-ui,sans-serif;fill:#52647a}.line{fill:none;stroke:#55708e;stroke-width:2.5;marker-end:url(#arrow)}.audit{fill:none;stroke:#8b76bb;stroke-width:2;stroke-dasharray:7 6;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1200" height="560" rx="24"/>
+  <text class="title" x="48" y="54">ResolveDesk · local evidence and approval workflow</text>
+  <text class="small" x="48" y="82">Synthetic-data portfolio prototype · loopback only · no external helpdesk or model</text>
+
+  <rect class="card accent" x="48" y="150" width="190" height="98" rx="16"/>
+  <text class="title" x="74" y="188">Operator UI</text><text class="body" x="74" y="218">ticket + decisions</text>
+  <rect class="card" x="310" y="140" width="220" height="120" rx="16"/>
+  <text class="title" x="340" y="182">Python API</text><text class="body" x="340" y="210">validation · version</text><text class="body" x="340" y="235">checks · idempotency</text>
+  <rect class="card accent" x="610" y="108" width="220" height="92" rx="16"/>
+  <text class="title" x="638" y="146">Classifier plugin</text><text class="body" x="638" y="175">topic · urgency · risk</text>
+  <rect class="card accent" x="610" y="225" width="220" height="92" rx="16"/>
+  <text class="title" x="638" y="263">Knowledge plugin</text><text class="body" x="638" y="292">approved policy passages</text>
+  <rect class="card" x="910" y="150" width="230" height="100" rx="16"/>
+  <text class="title" x="938" y="188">Cited reply draft</text><text class="body" x="938" y="218">or explicit abstention</text>
+  <path class="line" d="M238 198H300"/><path class="line" d="M530 174C565 174 570 154 600 154"/><path class="line" d="M530 224C568 224 575 271 600 271"/><path class="line" d="M830 154C865 154 870 190 900 190"/><path class="line" d="M830 271C865 271 870 220 900 220"/>
+
+  <rect class="card warm" x="215" y="365" width="250" height="90" rx="16"/>
+  <text class="title" x="243" y="402">Specialist review</text><text class="body" x="243" y="431">required for flagged cases</text>
+  <rect class="card green" x="540" y="365" width="230" height="90" rx="16"/>
+  <text class="title" x="570" y="402">Separate approval</text><text class="body" x="570" y="431">human workflow gate</text>
+  <rect class="card" x="845" y="365" width="255" height="90" rx="16"/>
+  <text class="title" x="874" y="402">Local mock destination</text><text class="body" x="874" y="431">one write after approval</text>
+  <path class="line" d="M1025 250V300H340V355"/><path class="line" d="M465 410H530"/><path class="line" d="M770 410H835"/>
+
+  <rect class="card" x="410" y="485" width="380" height="52" rx="14"/>
+  <text class="title" x="443" y="518">Transactional SQLite + append-only audit</text>
+  <path class="audit" d="M420 455V475"/><path class="audit" d="M655 455V475"/><path class="audit" d="M970 455V475"/>
+</svg>
