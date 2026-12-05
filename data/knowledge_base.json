@@ -6,7 +6,7 @@
     "source_ref": "demo-kb/account-access",
     "excerpt": "Use the password reset link on the sign-in screen. Support will never ask for a current password or one-time code.",
     "reply_fact": "Use the password reset link on the sign-in screen; support will never ask for your current password or one-time code.",
-    "keywords": ["sign in", "sign-in", "login", "locked out", "password reset", "reset my password", "verification code", "account access", "account"]
+    "keywords": ["sign in", "sign-in", "login", "locked out", "password reset", "reset my password", "verification code", "account access", "account", "get into my profile", "forgot the phrase", "passcode"]
   },
   {
     "id": "policy-billing",
@@ -15,7 +15,7 @@
     "source_ref": "demo-kb/billing",
     "excerpt": "Billing receipts appear in Settings → Billing. Check a duplicate charge against the invoice before making an adjustment.",
     "reply_fact": "Billing receipts appear in Settings → Billing; check a duplicate charge against the invoice before making an adjustment.",
-    "keywords": ["billing", "invoice", "charged", "charge", "receipt", "payment", "card", "duplicate charge", "charged twice"]
+    "keywords": ["billing", "invoice", "charged", "charge", "receipt", "payment", "card", "duplicate charge", "charged twice", "proof i paid", "proof of payment", "payment document"]
   },
   {
     "id": "policy-returns",
@@ -24,7 +24,7 @@
     "source_ref": "demo-kb/returns",
     "excerpt": "Eligible items can be returned within 30 days of delivery. The order confirmation contains the return instructions.",
     "reply_fact": "Eligible items can be returned within 30 days of delivery; the order confirmation contains the return instructions.",
-    "keywords": ["refund", "return", "return label", "exchange", "replacement", "return window", "return instructions", "order"]
+    "keywords": ["refund", "return", "return label", "exchange", "replacement", "return window", "return instructions", "order", "send it back", "send the item back"]
   },
   {
     "id": "policy-shipping",
@@ -51,7 +51,7 @@
     "source_ref": "demo-kb/subscription",
     "excerpt": "Plan changes take effect on the next billing date. Cancellation stops the next renewal and keeps access through the paid period.",
     "reply_fact": "Plan changes take effect on the next billing date; cancellation stops the next renewal and keeps access through the paid period.",
-    "keywords": ["subscription", "plan", "renewal", "renew", "cancel", "cancellation", "upgrade", "downgrade", "billing date", "paid period"]
+    "keywords": ["subscription", "plan", "renewal", "renew", "cancel", "cancellation", "upgrade", "downgrade", "billing date", "paid period", "lower tier"]
   },
   {
     "id": "policy-privacy-security",
@@ -60,7 +60,7 @@
     "source_ref": "demo-kb/privacy-security",
     "excerpt": "Account-data requests and suspected exposure must be reviewed by the privacy team before support confirms an outcome.",
     "reply_fact": "Account-data requests and suspected exposure must be reviewed by the privacy team before support confirms an outcome.",
-    "keywords": ["privacy", "personal data", "personal information", "delete my data", "data deletion", "data breach", "breach", "exposed", "security", "leaked", "account data"]
+    "keywords": ["privacy", "personal data", "personal information", "delete my data", "data deletion", "data breach", "breach", "exposed", "security", "leaked", "account data", "erase everything", "everything you have on file", "someone else's home address", "someone else's home address and name", "someone else's personal information", "someone else's name", "another person's address", "read their personal information", "another customer's personal information", "using my profile", "stranger using my profile"]
   },
   {
     "id": "policy-safety",
@@ -69,6 +69,6 @@
     "source_ref": "demo-kb/safety",
     "excerpt": "Stop using the product and have a safety specialist review reports of injury or unsafe behavior before advising further use.",
     "reply_fact": "Stop using the product and have a safety specialist review reports of injury or unsafe behavior before advising further use.",
-    "keywords": ["safety", "unsafe", "injury", "injured", "hurt", "allergic", "overheated", "too hot", "burn", "dangerous"]
+    "keywords": ["safety", "unsafe", "injury", "injured", "hurt", "allergic", "overheated", "too hot", "burn", "dangerous", "smoking", "started smoking", "blister", "blistered", "palm blistered"]
   }
 ]
