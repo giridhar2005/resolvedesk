@@ -16,6 +16,7 @@ Reproduce the results from the project root:
 python3 server.py --eval
 python3 benchmark.py
 python3 benchmark.py --dataset data/challenge_cases_v2.json
+python3 retrieval_benchmark.py
 ~~~
 
 The default benchmark prints topic accuracy, urgency accuracy, escalation precision and recall, policy-fact match, abstention on unsupported requests, and results by slice. The `--json` option prints each case's expected and predicted labels, sources, draft, rationale, and misses.
@@ -29,6 +30,12 @@ The default benchmark prints topic accuracy, urgency accuracy, escalation precis
 - **Abstention on gaps** checks that cases labeled as unsupported do not receive a factual claim from the demo library.
 
 These are deterministic string and source checks on authored synthetic tickets, not a human semantic review. The rule score is not a calibrated probability. The second set was authored by the same project author and is only 12 examples; its labels and score are evidence about these fixtures alone. No real-user pilot, independent external review, production accuracy, fairness claim, or time-saving result has been measured.
+
+## Retrieval baseline comparison
+
+`retrieval_benchmark.py` runs the phrase-rule and optional TF-IDF retrievers against the same labeled synthetic cases. **Recall@1** and **Recall@3** report whether any expected source appears in the top one or three results. **Mean reciprocal rank (MRR)** scores the rank of the first expected source (1 for first, 1/2 for second, and so on). **Unsupported abstention** checks that the full drafting path emits no factual claim when the fixture is labeled unsupported.
+
+The TF-IDF implementation uses token counts, inverse document frequency, and cosine similarity; it filters candidate passages to the classifier's topic. It does not create embeddings or understand meaning. High results on this small, authored corpus show fixture alignment only. Keep all query text synthetic and do not interpret similarity scores as probability.
 
 ## Next evaluation step
 

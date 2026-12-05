@@ -22,11 +22,14 @@ Every example in the bundled queue is synthetic. Do not enter real ticket text.
 - **Separate decisions:** specialist review and approval are distinct transitions with independent audit events.
 - **Retry and conflict behavior:** SQLite transactions keep ticket state, audit entries, and the local mock write together. Version checks reject stale decisions; idempotency keys make safe retries replay their original result.
 - **Replaceable boundaries:** classifier, knowledge retrieval, and destination use injected plugin contracts. The app does not import arbitrary code from a plugin folder.
+- **Retrieval baseline comparison:** an optional sparse TF-IDF retriever ranks approved passages within the classified topic, alongside the transparent phrase-rule baseline. The benchmark reports Recall@1, Recall@3, mean reciprocal rank, and abstention on unsupported cases.
 - **Small operational surface:** Python's standard library, a same-origin browser UI, loopback binding, and a local SQLite database keep the demo easy to run and inspect.
 
 ## Verification evidence
 
 `make verify` compiles the project, runs the API and plugin integration tests, and reproduces the synthetic scorecards. The development set was used while tuning; challenge-v1 is a stress set, not a holdout; challenge-v2 is a small separately authored fixture set from the same project author. These results describe the examples only. They are not production accuracy, user-study evidence, or business-savings claims.
+
+`python3 retrieval_benchmark.py` compares both retrievers on the same labeled synthetic fixtures. Recall@k and reciprocal-rank measure source ordering against those labels only; they do not establish semantic answer quality. The TF-IDF option is an interpretable lexical baseline, not a learned embedding or generative model.
 
 ## Resume-ready project summary
 

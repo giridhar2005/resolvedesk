@@ -22,6 +22,8 @@ Inspect or edit the final reply, enter an approver, and approve. Confirm that th
 
 Open the quality panel and inspect the labeled development results and case-level misses. Run `python3 benchmark.py --dataset data/challenge_cases_v2.json` to reproduce the separately authored scorecard. Read [evaluation.md](evaluation.md) for denominators and limits. Synthetic scores describe these fixtures only.
 
+Run `python3 retrieval_benchmark.py` to compare the keyword and TF-IDF passage rankers with Recall@k, MRR, and unsupported-case abstention metrics.
+
 ## Questions to ask of the design
 
 - Which passage supports each factual claim?

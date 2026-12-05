@@ -39,6 +39,8 @@ flowchart LR
 
 The checked-in [OpenAPI 3.1 contract](../openapi.json) records the request, response, conflict, and retry-key surface. A test checks that its paths and local references stay valid.
 
+The optional `tfidf_policy` plugin vectorizes the approved passages and ticket with term-frequency/inverse-document-frequency weights, ranks cosine similarity, and filters results to the classifier's predicted policy topic. The default remains the phrase-rule retriever. Both are deterministic lexical baselines; neither performs semantic embedding or generation.
+
 The approval endpoint rejects a held ticket until a human review is recorded. It requires an approver name for every mock write. The mock write and approval are logged as separate events.
 
 Each decision carries the ticket version observed by the operator. A stale version receives `409 version_conflict` so the operator can refresh instead of silently overwriting a newer decision. Mutating requests may also include `Idempotency-Key`; repeating the same key and payload replays the original response, while using a key for a different request returns `409 idempotency_conflict`.

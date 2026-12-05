@@ -6,6 +6,8 @@ ResolveDesk is a local support-ticket triage and reply copilot. It suggests a to
 
 The app has no external dependencies, makes no outbound network calls, and uses transparent rules instead of a language model. Every bundled ticket, policy, and evaluation label is synthetic.
 
+The default retriever uses phrase rules. Run `python3 server.py --retrieval tfidf` to switch to the experimental standard-library TF-IDF retriever. It ranks lexical similarity within the classified policy topic; its score is not a probability or proof that the passage answers the ticket. Compare both retrieval baselines with `python3 retrieval_benchmark.py`.
+
 ![ResolveDesk workflow architecture](docs/architecture.svg)
 
 ## Review this project
@@ -76,6 +78,8 @@ data/challenge_cases*.json  Stress and separately authored evaluation examples
 tests/                      API workflow, persistence, conflict, and audit checks
 docs/                       Architecture, security, pilot, decisions, and reviewer tour
 openapi.json                Machine-readable OpenAPI 3.1 contract
+retrieval.py                Sparse TF-IDF policy ranking baseline
+retrieval_benchmark.py      Recall@k, reciprocal-rank, and abstention comparison
 ~~~
 
 See [plugin development](docs/plugin-development.md) for the adapter contract and the boundary required before adding a real helpdesk connector.

@@ -20,6 +20,7 @@ python3 -m unittest discover -s tests -v
 python3 server.py --eval
 python3 benchmark.py
 python3 benchmark.py --dataset data/challenge_cases_v2.json
+python3 retrieval_benchmark.py
 ~~~
 
 Report the dataset version, denominators, and misses. `challenge_cases.json` is a tuning stress set, not a holdout. Keep changes away from `challenge_cases_v2.json` outcomes; if rules change after scoring it, create a new separately labeled set before claiming a fresh evaluation.
