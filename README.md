@@ -1,8 +1,8 @@
 # ResolveDesk
 
-ResolveDesk is a small, local support-ticket triage and reply copilot. It classifies a ticket, retrieves matching policy text, drafts a cited response, flags cases that need a person, and records every decision before a write to its **local mock ticket system**.
+ResolveDesk is a local support-ticket triage and reply copilot. It suggests a topic and urgency, retrieves synthetic policy text, drafts a cited response, flags cases for specialist review, and records the human decisions before any write to its local mock ticket system.
 
-The project has no external dependencies and makes no outbound network calls. Its classifier and retrieval are transparent rules, not a language model. All bundled policies, queue items, and evaluation labels are synthetic.
+The app has no external dependencies, makes no outbound network calls, and uses transparent rules instead of a language model. Every bundled ticket, policy, and evaluation label is synthetic.
 
 ## Run it
 
@@ -12,56 +12,67 @@ Requires Python 3.9 or newer.
 python3 server.py
 ~~~
 
-Open <http://127.0.0.1:8000>. The server binds to loopback only. Stop it with Ctrl+C.
+Open <http://127.0.0.1:8000>. The server binds to loopback only. Stop it with Ctrl+C. On first run it seeds eight synthetic tickets.
 
-The first run seeds eight synthetic tickets. Triage a new example in the top form, inspect the retrieved source and editable draft, then either record a specialist review or approve/reject the draft. Approval creates an entry in the local mock system; no real helpdesk is connected.
+Enter a synthetic request, inspect the route, policy source, and reply, then record a specialist review when required. A separate approval writes the final reply to the local mock destination. No real helpdesk is connected.
 
-Run the labeled evaluation from the project folder:
+## Workflow and reliability
+
+1. Rule-based triage reports a topic, urgency, matched signals, and a heuristic score.
+2. Retrieval displays the approved demo passage beside the draft's numbered citation. Unsupported requests abstain and go to human review.
+3. Sensitive, safety, privacy, low-confidence, and unsupported cases need a recorded specialist review.
+4. A separate named approver is required before a mock write; rejection closes the case without a write.
+5. SQLite transactions keep ticket state, audit events, idempotency receipts, and mock writes consistent. Stale decisions receive a version conflict, and audit records reject updates and deletes through database constraints.
+6. Classifier, policy retrieval, and destination adapters follow small injected plugin contracts; active implementations are visible in the Policy library view.
+
+Reviewer names are workflow fields, not verified identities. These controls make the demo decisions inspectable; they do not provide production authorization.
+
+## Evaluation
+
+Run the development evaluation:
 
 ~~~sh
 python3 server.py --eval
 ~~~
 
-The command prints the full per-case predictions and metric counts as JSON. The same evaluation appears in the workspace panel.
+The 27 development examples report 27/27 routing, 27/27 urgency, 25/25 supported answers, 25/25 citation relevance and coverage, and 9/9 escalation precision and recall. The rules have been adjusted on these examples.
 
-## Workflow and safeguards
+Run both challenge scorecards:
 
-1. A local rule set predicts topic and urgency and finds approved passages in the bundled demo knowledge base.
-2. The reply draft uses a retrieved source fact and a numbered citation. When no source matches, it says so and recommends human review.
-3. Sensitive, safety, privacy, legal, fraud, low-confidence, and unsupported cases are held for specialist review.
-4. A held case first needs a named reviewer and a review note. A separate approval step is required before any mock write.
-5. Draft, evidence, review, approval/rejection, and mock action are recorded in an append-only local audit log.
+~~~sh
+python3 benchmark.py
+python3 benchmark.py --dataset data/challenge_cases_v2.json
+~~~
 
-## Evaluation snapshot
+The 20-case `challenge-v1` stress set helped find and fix rule misses, so it is not a holdout. `challenge-v2` is a separately authored 12-case synthetic set scored after labels were written; its small size and same-project authorship limit what it can show. [Evaluation details and limits](docs/evaluation.md) explain denominators and next steps. No real-user pilot, business savings, or production accuracy has been measured.
 
-The current rule baseline was evaluated on 27 labeled synthetic examples:
-
-| Measure | Result |
-| --- | ---: |
-| Topic routing | 27/27 (100%) |
-| Urgency | 27/27 (100%) |
-| Source-supported answers | 25/25 eligible cases (100%) |
-| Citation relevance | 25/25 (100%) |
-| Expected source retrieved | 25/25 (100%) |
-| Escalation precision / recall | 9/9 / 9/9 (100% / 100%) |
-
-These are development examples used while building the demo, not an independent holdout or evidence of real-world accuracy. See [docs/evaluation.md](docs/evaluation.md) for definitions and limits, and [docs/pilot-plan.md](docs/pilot-plan.md) for a measured pilot plan. No business savings or real-user outcomes are claimed.
+Current `challenge-v2` result: 12/12 labels matched, 9/9 supported-answer cases cited, 3/3 unsupported cases abstained, and escalation precision/recall 6/6. These fixture results are not real-world accuracy estimates.
 
 ## Data and safety limits
 
-This is a prototype. It has no sign-in, roles, encryption, retention controls, external ticket integration, or production monitoring. Ticket text and audit events are stored as plain JSON under `data/runtime/`; that directory is ignored by Git. **Use synthetic content only. Do not paste real customer tickets or expose this server through a public tunnel.**
+This prototype has no sign-in, roles, encryption, retention controls, external ticket integration, or production monitoring. Ticket text and audit events are stored unencrypted in a local SQLite database under `data/runtime/`, which Git ignores. **Use synthetic content only. Do not paste real customer tickets or expose the server through a public tunnel.**
 
-The UI requires a human approval before writing to the mock destination, and flagged tickets require a recorded specialist review first. This is a local workflow control, not a substitute for production access control or a secure helpdesk integration.
+The local review sequence is a workflow control, not a substitute for production access control or a secure helpdesk integration. See [the security boundary](docs/security.md) and [the pilot plan](docs/pilot-plan.md).
 
 ## Project map
 
 ~~~text
-server.py                   Local HTTP server, rules, retrieval, API, audit, evaluation
-web/                        Accessible single-page support workspace
-data/knowledge_base.json    Synthetic source passages and retrieval keywords
-data/sample_tickets.json    Synthetic queue items loaded on first run
-data/evaluation_cases.json  Labeled synthetic benchmark examples
-docs/architecture.md        Data flow, routes, and audit events
-docs/evaluation.md          Metric definitions and benchmark limitations
-docs/pilot-plan.md          Safe, measurable real-user pilot plan
+server.py                   Rule-based triage, retrieval, HTTP API, and evaluation
+storage.py                  Transactional SQLite store and legacy migration
+plugins.py                  Classifier, knowledge, and destination plugin contracts
+web/                        Accessible operations inbox and review workspace
+data/knowledge_base.json    Synthetic passages and retrieval terms
+data/sample_tickets.json    Safe-to-share example queue
+data/evaluation_cases.json  Development examples
+data/challenge_cases*.json  Stress and separately authored evaluation examples
+tests/                      API workflow, persistence, conflict, and audit checks
+docs/                       Architecture, security, pilot, decisions, and reviewer tour
+~~~
+
+See [plugin development](docs/plugin-development.md) for the adapter contract and the boundary required before adding a real helpdesk connector.
+
+## Verify
+
+~~~sh
+make verify
 ~~~
