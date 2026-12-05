@@ -1,8 +1,16 @@
 # ResolveDesk
 
+[![Verify](https://github.com/giridhar2005/resolvedesk/actions/workflows/ci.yml/badge.svg)](https://github.com/giridhar2005/resolvedesk/actions/workflows/ci.yml)
+
 ResolveDesk is a local support-ticket triage and reply copilot. It suggests a topic and urgency, retrieves synthetic policy text, drafts a cited response, flags cases for specialist review, and records the human decisions before any write to its local mock ticket system.
 
 The app has no external dependencies, makes no outbound network calls, and uses transparent rules instead of a language model. Every bundled ticket, policy, and evaluation label is synthetic.
+
+![ResolveDesk workflow architecture](docs/architecture.svg)
+
+## Review this project
+
+For a quick tour, start with the [portfolio case study](docs/portfolio-case-study.md), then run the app locally and try the synthetic privacy-review case. The [API contract](openapi.json) documents the HTTP surface; the [architecture notes](docs/architecture.md) explain the storage and decision boundaries.
 
 ## Run it
 
@@ -67,6 +75,7 @@ data/evaluation_cases.json  Development examples
 data/challenge_cases*.json  Stress and separately authored evaluation examples
 tests/                      API workflow, persistence, conflict, and audit checks
 docs/                       Architecture, security, pilot, decisions, and reviewer tour
+openapi.json                Machine-readable OpenAPI 3.1 contract
 ~~~
 
 See [plugin development](docs/plugin-development.md) for the adapter contract and the boundary required before adding a real helpdesk connector.
