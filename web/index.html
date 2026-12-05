@@ -1,109 +1,40 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
-  <meta name="description" content="A local support-ticket triage copilot with citations, human review, approval, and an audit trail.">
-  <title>ResolveDesk — Support workspace</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173d37"><meta name="description" content="ResolveDesk support review workspace for routing tickets, inspecting policy evidence and approving replies.">
+  <title>ResolveDesk | Operations inbox</title><link rel="stylesheet" href="/styles.css"><script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="ResolveDesk home">
-        <span class="brand-mark" aria-hidden="true">R</span>
-        <span class="brand-name">ResolveDesk</span>
-        <span class="brand-divider" aria-hidden="true"></span>
-        <span class="brand-workspace">SUPPORT WORKSPACE</span>
-      </a>
-      <div class="topbar-status"><span class="status-dot"></span><span>Local demo</span><span class="topbar-separator">·</span><span>Synthetic tickets</span></div>
-    </header>
-
-    <main class="workspace-grid">
-      <aside class="queue-panel panel" aria-labelledby="queue-title">
-        <div class="panel-heading queue-heading">
-          <div>
-            <div class="eyebrow">INBOX</div>
-            <h2 id="queue-title">Support queue <span id="queue-count" class="count-pill">—</span></h2>
-          </div>
-          <button id="refresh-button" class="icon-button" type="button" title="Refresh tickets" aria-label="Refresh tickets">↻</button>
+<a class="skip" href="#main">Skip to workspace</a>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>ResolveDesk</div>
+    <nav aria-label="Workspace"><button id="nav-inbox" data-view="inbox" aria-current="page"><span data-icon="inbox"></span>Inbox</button><button data-view="evaluation"><span data-icon="chart"></span>Evaluation</button><button data-view="library"><span data-icon="book"></span>Policy library</button></nav>
+    <div class="instance"><span class="signal"></span><div>Local workspace<small>Synthetic data</small></div></div>
+  </aside>
+  <main id="main" tabindex="-1">
+    <header class="topline"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Inbox</strong></div><button class="text-button" id="refresh-button" type="button"><span data-icon="refresh"></span>Refresh</button></header>
+    <div class="content">
+      <div class="heading"><div><h1 id="page-title">Operations inbox</h1><p id="page-description">Review incoming requests, policy evidence and reply drafts.</p></div><button type="button" class="primary" id="new-ticket"><span data-icon="plus"></span>New ticket</button></div>
+      <div id="error" class="error" role="alert" hidden></div>
+      <section id="view-inbox" aria-label="Operations inbox">
+        <div id="summary" class="summary" aria-label="Queue overview"></div>
+        <div class="workbench">
+          <section class="queue panel" aria-labelledby="queue-title"><div class="queue-head"><div class="section-heading"><h2 id="queue-title">Ticket queue</h2><span class="count" id="queue-count">0</span></div>
+            <label class="search"><span data-icon="search"></span><span class="sr-only">Search tickets</span><input type="search" id="search" placeholder="Search tickets…" autocomplete="off"></label>
+            <label class="filter"><span data-icon="filter"></span><span class="sr-only">Filter tickets by status</span><select id="filter"><option value="all">All tickets</option><option value="needs_human_review">Needs review</option><option value="awaiting_approval">Ready for approval</option><option value="closed">Closed</option></select></label></div>
+            <div class="queue-list" id="queue"><p class="empty">Loading tickets…</p></div>
+          </section>
+          <section id="ticket-detail" class="detail panel" aria-label="Selected ticket" tabindex="-1"><p class="empty">Loading workspace…</p></section>
         </div>
-        <div class="queue-summary" id="queue-summary"></div>
-        <div id="queue" class="ticket-queue" aria-live="polite"><div class="loading-inline">Loading tickets…</div></div>
-        <div class="queue-footer">
-          <span class="footer-icon">◎</span>
-          <div><strong>Demo knowledge base</strong><span>8 approved policy sources</span></div>
-        </div>
-      </aside>
-
-      <section class="main-column" aria-label="Ticket workspace">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">TRIAGE WITH EVIDENCE</div>
-            <h1>Good support starts with the right context.</h1>
-            <p>Route the ticket, find a source, then let a person decide what goes out.</p>
-          </div>
-          <div class="workflow-chip"><span class="workflow-icon">✳</span>Human approval required</div>
-        </div>
-
-        <section class="intake-card panel" aria-labelledby="intake-title">
-          <div class="intake-title-row">
-            <div class="section-icon intake-icon">＋</div>
-            <div>
-              <div class="eyebrow">NEW TICKET</div>
-              <h2 id="intake-title">Triage a support request</h2>
-            </div>
-            <span class="local-only-label">Stays on this device</span>
-          </div>
-          <form id="intake-form">
-            <label class="sr-only" for="ticket-input">Support ticket text</label>
-            <textarea id="ticket-input" maxlength="4000" rows="3" placeholder="Paste a ticket or write a synthetic example…" required></textarea>
-            <div class="intake-footer">
-              <span id="char-count" class="char-count">0 / 4,000</span>
-              <div class="intake-actions">
-                <button type="button" id="sample-button" class="button button-quiet">Load sample</button>
-                <button type="submit" id="triage-button" class="button button-primary"><span class="button-spark">✳</span> Triage ticket <span aria-hidden="true">→</span></button>
-              </div>
-            </div>
-          </form>
-        </section>
-
-        <section id="ticket-detail" class="ticket-detail" aria-live="polite">
-          <div class="empty-state panel"><div class="empty-mark">R</div><h2>Choose a ticket to review</h2><p>Start with a sample in the queue or triage a new synthetic ticket above.</p></div>
-        </section>
-
-        <section class="evaluation panel" aria-labelledby="evaluation-title">
-          <div class="evaluation-heading">
-            <div class="section-icon evaluation-icon">▤</div>
-            <div>
-              <div class="eyebrow">QUALITY CHECK</div>
-              <h2 id="evaluation-title">Labeled example evaluation <span class="synthetic-badge">SYNTHETIC</span></h2>
-              <p>Rule-based baseline · 27 labeled examples · no business impact claim</p>
-            </div>
-            <button id="eval-toggle" class="text-button" type="button" aria-expanded="false">View details <span>⌄</span></button>
-          </div>
-          <div id="evaluation-metrics" class="metric-grid"><div class="loading-inline">Calculating evaluation…</div></div>
-          <div id="evaluation-detail" class="evaluation-detail" hidden></div>
-        </section>
-        <footer class="page-foot"><span>ResolveDesk prototype</span><span>Policies, example tickets, and evaluation labels are synthetic.</span></footer>
       </section>
-
-      <aside class="audit-panel panel" aria-labelledby="audit-title">
-        <div class="panel-heading audit-heading">
-          <div class="audit-title-lockup">
-            <div class="section-icon audit-icon">◷</div>
-            <div><div class="eyebrow">TRACEABILITY</div><h2 id="audit-title">Audit trail</h2></div>
-          </div>
-          <span class="live-pill"><span></span> LIVE</span>
-        </div>
-        <div id="audit-subtitle" class="audit-subtitle">Choose a ticket to inspect its history.</div>
-        <div id="audit-list" class="audit-list"><div class="audit-empty">Ticket events will appear here as the work moves from draft to decision.</div></div>
-        <div class="audit-legend"><span class="legend-marker"></span> Every draft, source, review and action is recorded.</div>
-      </aside>
-    </main>
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  </div>
-</body>
-</html>
+      <section id="view-evaluation" aria-label="Evaluation results" hidden></section>
+      <section id="view-library" aria-label="Policy library" hidden></section>
+    </div>
+  </main>
+</div>
+<dialog id="intake" aria-labelledby="intake-title"><div class="dialog-head"><h2 id="intake-title">New ticket</h2><button type="button" class="icon-button" id="close-intake" aria-label="Close new ticket"><span data-icon="close"></span></button></div>
+<form id="intake-form"><label for="ticket-input">Customer request</label><p class="muted">Use a synthetic request for this local demo.</p><textarea id="ticket-input" rows="5" maxlength="4000" required placeholder="Describe the issue…"></textarea><div class="dialog-meta"><button type="button" class="text-button" id="sample-button">Use sample request</button><span id="char-count" class="mono">0 / 4,000</span></div><div id="intake-error" role="alert" class="form-error"></div><div class="dialog-foot"><button type="button" class="secondary" id="cancel-intake">Cancel</button><button class="primary" type="submit" id="triage-button">Triage ticket <span data-icon="arrow"></span></button></div></form></dialog>
+<div id="toast" role="status" class="toast"></div><noscript>Enable JavaScript to use the support workspace.</noscript>
+</body></html>
