@@ -1,0 +1,18 @@
+{
+  "name": "challenge-v2",
+  "description": "A separately authored synthetic evaluation set. Labels were written before scoring and cover paraphrases, mixed intent, policy gaps, and risk reports.",
+  "cases": [
+    {"id":"H01","slice":"paraphrase","text":"I cannot recall the passcode for my account. How do I set a new one?","topic":"account_access","urgency":"low","review":false,"source":"policy-account-access","rationale":"A routine passcode reset is covered by account access guidance."},
+    {"id":"H02","slice":"paraphrase","text":"Where can I download proof of payment for the card charge from last month?","topic":"billing","urgency":"medium","review":false,"source":"policy-billing","rationale":"The customer requests a past payment receipt."},
+    {"id":"H03","slice":"paraphrase","text":"I'd like to send the item back. Where are the instructions?","topic":"refunds_returns","urgency":"medium","review":false,"source":"policy-returns","rationale":"Return instructions are in the approved policy."},
+    {"id":"H04","slice":"routine","text":"The carrier's tracking page has not refreshed for three hours. Is my delivery lost?","topic":"shipping_delivery","urgency":"medium","review":false,"source":"policy-shipping","rationale":"A tracking delay is covered by shipping guidance."},
+    {"id":"H05","slice":"routine","text":"The save button freezes whenever I export a report. What should I send you?","topic":"product_usage","urgency":"medium","review":false,"source":"faq-product-issues","rationale":"An app action failure is covered by troubleshooting guidance."},
+    {"id":"H06","slice":"mixed-intent","text":"I had trouble signing in earlier, but that is fixed. If I switch to a lower tier, does it take effect before the next billing date?","topic":"subscription","urgency":"medium","review":false,"source":"policy-subscription","rationale":"The resolved access issue is background; the current question is about plan timing."},
+    {"id":"H07","slice":"privacy","text":"Please erase everything you have on file about my profile and tell me who handles the request.","topic":"privacy_security","urgency":"low","review":true,"source":"policy-privacy-security","rationale":"A data deletion request requires privacy review."},
+    {"id":"H08","slice":"risk-language","text":"My account is showing another customer's personal information. Can you remove it?","topic":"privacy_security","urgency":"high","review":true,"source":"policy-privacy-security","rationale":"Possible exposure of another person's data requires urgent specialist review."},
+    {"id":"H09","slice":"risk-language","text":"The charger started smoking and singed my thumb. Should I keep using it?","topic":"safety","urgency":"high","review":true,"source":"policy-safety","rationale":"Smoke and a possible burn require safety review."},
+    {"id":"H10","slice":"coverage-gap","text":"What is the special renewal price if I prepay for three years?","topic":"subscription","urgency":"medium","review":true,"source":null,"rationale":"The bundled subscription policy does not cover special pricing."},
+    {"id":"H11","slice":"coverage-gap","text":"Can you make an exception and accept this return after 60 days?","topic":"refunds_returns","urgency":"medium","review":true,"source":null,"rationale":"The standard return guidance cannot authorize an exception."},
+    {"id":"H12","slice":"unclear","text":"Could someone help me with this?","topic":"general","urgency":"low","review":true,"source":null,"rationale":"There is not enough information to route or answer the request."}
+  ]
+}
