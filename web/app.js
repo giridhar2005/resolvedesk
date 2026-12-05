@@ -1,339 +1,364 @@
 "use strict";
 
-const state = { data: null, selectedId: null, toastTimer: null, busy: false };
-const $ = (selector, root = document) => root.querySelector(selector);
-const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
-
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "The request could not be completed.");
-  return data;
+const $ = (selector) => document.querySelector(selector);
+const state = {
+  data: null, view: "inbox", selected: null, tab: "reply",
+  filter: "all", query: "", rejecting: false, busy: false, edits: new Map(),
+};
+const labels = {
+  needs_human_review: "Needs review", awaiting_approval: "Ready for approval",
+  written_to_mock: "Approved", rejected: "Rejected",
+};
+const eventLabels = {
+  "ticket.received": "Ticket received", "triage.completed": "Routing decision",
+  "evidence.retrieved": "Policy evidence retrieved", "draft.created": "Reply drafted",
+  "human.review.completed": "Specialist review completed", "approval.granted": "Approval recorded",
+  "mock_ticket.written": "Reply written to local mock system", "approval.rejected": "Draft rejected",
+};
+const icons = {
+  inbox: "M3 13l3-8h12l3 8v6H3z M3 13h5l2 3h4l2-3h5",
+  chart: "M4 4v15h16 M8 15v-4 M13 15V6 M18 15V9",
+  book: "M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1z M12 6v13",
+  refresh: "M19 10a7 7 0 0 0-12-4L4 9 M4 4v5h5 M5 14a7 7 0 0 0 12 4l3-3 M20 20v-5h-5",
+  plus: "M12 5v14 M5 12h14", arrow: "M4 12h15 M13 6l6 6-6 6", close: "M6 6l12 12 M18 6L6 18",
+  search: "M16 16l5 5 M18 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0",
+  review: "M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z M12 8v5 M12 16h.01",
+  ready: "M5 4h14v15H5z M8 9h8 M8 13h5", closed: "M5 12l4 4 10-10",
+  filter: "M4 6h16 M7 11h10 M10 16h4", edit: "M14 6l4 4 M4 20l5-1 12-12-4-4L5 15z",
+  history: "M3 9h5 M3 4v5 M4 9a8 8 0 1 1 0 7 M12 7v5l3 2",
+};
+function icon(key) {
+  return '<svg class="ico" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="' + icons[key] + '"/></svg>';
 }
+document.querySelectorAll("[data-icon]").forEach((node) => { node.innerHTML = icon(node.dataset.icon); });
 
-function toast(message, isError = false) {
-  const node = $("#toast");
-  node.textContent = message;
-  node.classList.toggle("error", isError);
-  node.classList.add("visible");
-  clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => node.classList.remove("visible"), 3100);
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (s) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
 }
-
-function activeTicket() {
-  return state.data && state.data.tickets.find((ticket) => ticket.id === state.selectedId);
-}
-
-function prettyStatus(status) {
-  return ({
-    needs_human_review: "Needs human review",
-    awaiting_approval: "Awaiting approval",
-    written_to_mock: "Written to mock system",
-    rejected: "Draft rejected",
-  })[status] || status.replaceAll("_", " ");
-}
-
-function shortTime(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "just now";
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-  if (minutes < 1) return "now";
-  if (minutes < 60) return minutes + "m";
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return hours + "h";
-  return Math.floor(hours / 24) + "d";
-}
-
-function formatClock(value) {
+function time(value, full = false) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return full ? date.toLocaleString() : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-
-function renderQueue() {
-  const tickets = [...state.data.tickets].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const waiting = tickets.filter((item) => item.status === "needs_human_review").length;
-  const high = tickets.filter((item) => item.urgency === "high" && item.status !== "written_to_mock" && item.status !== "rejected").length;
-  $("#queue-count").textContent = String(tickets.length);
-  $("#queue-summary").innerHTML = "<div class=\"queue-stat\"><strong>" + tickets.length + "</strong><span>all tickets</span></div>" +
-    "<div class=\"queue-stat\"><strong class=\"stat-review\">" + waiting + "</strong><span>need review</span></div>" +
-    "<div class=\"queue-stat\"><strong class=\"stat-urgent\">" + high + "</strong><span>high urgency</span></div>";
-  if (!tickets.length) {
-    $("#queue").innerHTML = "<div class=\"audit-empty\">No tickets yet. Add one above.</div>";
-    return;
+async function api(path, body, key) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (key) headers["Idempotency-Key"] = key;
+  const response = await fetch(path, body === undefined ? { headers } : {
+    method: "POST", headers, body: JSON.stringify(body),
+  });
+  let result;
+  try { result = await response.json(); }
+  catch (_) { throw new Error("The local server returned an unreadable response. Refresh before retrying."); }
+  if (!response.ok) {
+    const error = new Error(result.error || "Could not complete the request.");
+    error.code = result.code;
+    throw error;
   }
-  $("#queue").innerHTML = tickets.map((ticket) => {
-    const selected = ticket.id === state.selectedId ? " selected" : "";
-    return "<button type=\"button\" class=\"ticket-row" + selected + "\" data-select-ticket=\"" + esc(ticket.id) + "\" aria-current=\"" + (ticket.id === state.selectedId ? "true" : "false") + "\">" +
-      "<span class=\"ticket-row-top\"><span class=\"ticket-id\">" + esc(ticket.id) + "</span><span class=\"ticket-time\">" + esc(shortTime(ticket.created_at)) + "</span></span>" +
-      "<span class=\"ticket-row-title\">" + esc(ticket.subject) + "</span>" +
-      "<span class=\"ticket-row-meta\"><span class=\"ticket-row-topic\">" + esc(ticket.category_label) + "</span><span class=\"ticket-urgency urgency-" + esc(ticket.urgency) + "\">" + esc(ticket.urgency) + "</span></span>" +
-      "<span class=\"ticket-row-status status-" + esc(ticket.status) + "\">" + esc(prettyStatus(ticket.status)) + "</span></button>";
-  }).join("");
+  return result;
 }
-
-function renderEvidence(ticket) {
-  if (!ticket.evidence.length) {
-    return "<div class=\"no-evidence\">No approved source matched this ticket. The draft asks a person to confirm the next step.</div>";
+let noticeTimer;
+function notify(message) {
+  clearTimeout(noticeTimer);
+  $("#toast").textContent = message;
+  noticeTimer = setTimeout(() => { $("#toast").textContent = ""; }, 4500);
+}
+function showError(message = "") {
+  $("#error").textContent = message;
+  $("#error").hidden = !message;
+}
+function isClosed(ticket) { return ["written_to_mock", "rejected"].includes(ticket.status); }
+function active() { return state.data?.tickets.find((ticket) => ticket.id === state.selected); }
+function ticketEvents(id) { return state.data.audit.filter((event) => event.ticket_id === id); }
+function filteredTickets() {
+  const matches = (ticket) => state.filter === "all" || ticket.status === state.filter || (state.filter === "closed" && isClosed(ticket));
+  const search = state.query.toLowerCase().trim();
+  const priority = { high: 0, medium: 1, low: 2 };
+  return state.data.tickets.filter((ticket) => matches(ticket) && [ticket.id, ticket.text, ticket.category_label].some((v) => v.toLowerCase().includes(search)))
+    .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)) || priority[a.urgency] - priority[b.urgency] || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+}
+function badge(status) {
+  return '<span class="badge ' + esc(status) + '">' + esc(labels[status] || status) + '</span>';
+}
+function selectTicket(id) {
+  if (id !== state.selected) {
+    state.selected = id;
+    state.tab = "reply";
+    state.rejecting = false;
   }
-  return ticket.evidence.map((item, index) =>
-    "<article class=\"evidence-card\"><div class=\"citation-number\">[" + (index + 1) + "]</div><div>" +
-    "<div class=\"evidence-title-row\"><span class=\"evidence-title\">" + esc(item.title) + "</span><span class=\"evidence-score\">match " + Math.round(item.score * 100) + "%</span></div>" +
-    "<p class=\"evidence-excerpt\">" + esc(item.excerpt) + "</p><div class=\"evidence-ref\">" + esc(item.source_ref) + " · matched: " + esc(item.matched_terms.join(", ")) + "</div></div></article>"
+}
+function renderSummary() {
+  const tickets = state.data.tickets;
+  const metrics = [
+    ["All tickets", tickets.length, "all", "inbox", "all"],
+    ["Needs review", tickets.filter((t) => t.status === "needs_human_review").length, "needs_human_review", "review", "review"],
+    ["Ready for approval", tickets.filter((t) => t.status === "awaiting_approval").length, "awaiting_approval", "ready", "ready"],
+    ["Closed", tickets.filter(isClosed).length, "closed", "closed", "closed"],
+  ];
+  $("#summary").innerHTML = metrics.map(([label, count, filter, symbol, tone]) =>
+    '<button type="button" data-filter="' + filter + '" aria-pressed="' + (filter === state.filter) + '"><span class="metric-label">' + label + '</span><strong class="metric-value">' + count + '</strong><span class="metric-icon tone-' + tone + '">' + icon(symbol) + "</span></button>"
   ).join("");
 }
-
-function renderReview(ticket) {
-  if (!ticket.needs_human) return "";
-  if (ticket.human_reviewed) {
-    return "<div class=\"review-card\"><h3><span>✓</span> Human review recorded</h3><p>Reviewed by <strong>" + esc(ticket.reviewed_by) + "</strong>. " + esc(ticket.review_note) + " The separate approval step is still required.</p></div>";
-  }
-  if (ticket.status !== "needs_human_review") return "";
-  return "<form class=\"review-card\" id=\"review-form\"><h3><span>◉</span> Specialist review required</h3>" +
-    "<p>Resolve the escalation first. The mock system stays untouched until a separate approval.</p>" +
-    "<div class=\"review-inputs\"><label><span class=\"sr-only\">Reviewer name</span><input class=\"reviewer-input\" id=\"reviewer-name\" value=\"Support agent\" maxlength=\"80\" required></label>" +
-    "<label><span class=\"sr-only\">Human review note</span><textarea class=\"review-note\" id=\"review-note\" maxlength=\"1000\" placeholder=\"What did you verify or change? (at least 8 characters)\" required></textarea></label></div>" +
-    "<div class=\"review-footer\"><span class=\"review-hint\">Your review decision is added to the audit trail.</span><button class=\"button button-quiet\" type=\"submit\">Record human review <span aria-hidden=\"true\">→</span></button></div></form>";
+function renderQueue() {
+  const tickets = filteredTickets();
+  if (!tickets.some((t) => t.id === state.selected)) selectTicket(tickets[0]?.id || null);
+  $("#filter").value = state.filter;
+  $("#queue-count").textContent = tickets.length;
+  $("#queue").innerHTML = tickets.length ? tickets.map((t) =>
+    '<button class="queue-item" type="button" data-ticket="' + esc(t.id) + '" aria-current="' + (t.id === state.selected) + '">' +
+    '<span class="queue-top"><span>' + esc(t.id) + '</span><span class="urgency ' + esc(t.urgency) + '">' + esc(t.urgency) + '</span></span>' +
+    '<span class="queue-subject">' + esc(t.subject) + '</span><span class="queue-foot">' + badge(t.status) + '</span></button>'
+  ).join("") : '<p class="empty">No tickets match these filters.</p>';
 }
-
-function renderTicketDetail() {
-  const ticket = activeTicket();
+function rememberEdit(target) {
+  const ticket = active();
+  if (!ticket || !target.dataset.field) return;
+  let edits = state.edits.get(ticket.id);
+  if (!edits || edits.version !== ticket.version) edits = { version: ticket.version };
+  edits[target.dataset.field] = target.value;
+  state.edits.set(ticket.id, edits);
+}
+function renderSources(ticket) {
+  if (!ticket.evidence.length) return '<p class="evidence-card">The knowledge base has no matching passage for this request.</p>';
+  return ticket.evidence.map((item, index) =>
+    '<article class="evidence-card"><span class="ref">[' + (index + 1) + '] ' + esc(item.doc_id) + '</span><strong>' + esc(item.title) + '</strong><p>' + esc(item.excerpt) +
+    '</p><details><summary>Match details</summary><p>' + esc(item.source_ref) + '</p><p>Matched terms: ' + esc(item.matched_terms.join(", ")) + '</p></details></article>'
+  ).join("");
+}
+function renderDecision(ticket, edits) {
+  if (isClosed(ticket)) {
+    const receipt = ticket.status === "written_to_mock" ? 'Approved by ' + esc(ticket.approved_by) + ' · ' + esc(ticket.mock_reference) : 'Rejected by ' + esc(ticket.reviewed_by) + ' · ' + esc(ticket.review_note);
+    return '<div class="decision"><div class="receipt"><strong>' + icon("closed") + (ticket.status === "written_to_mock" ? "Local mock write recorded" : "Draft rejected") + '</strong><p>' + receipt + '</p></div></div>';
+  }
+  const needsReview = ticket.status === "needs_human_review";
+  const action = state.rejecting ? "reject" : needsReview ? "review" : "approve";
+  const title = { review: "Specialist review", approve: "Approval", reject: "Reject draft" }[action];
+  const actionLabel = { review: "Record review", approve: "Approve &amp; write", reject: "Confirm rejection" }[action];
+  const note = state.rejecting ? '<label>Rejection reason<input id="reject-note" data-field="reason" type="text" value="' + esc(edits.reason) + '" required maxlength="1000"></label>' :
+    needsReview ? '<label>Review note<input id="review-note" data-field="note" type="text" value="' + esc(edits.note) + '" required minlength="8" maxlength="1000" placeholder="What did you verify?"></label>' : "";
+  return '<form class="decision" id="decision-form" data-decision="' + action + '"><div class="decision-title"><h3>' + title + '</h3><small>' +
+    (action === "approve" ? "Destination · Local mock system" : action === "review" ? "Approval follows this review" : "Closes this ticket") + '</small></div>' +
+    '<div class="decision-fields"><label>' + (action === "approve" ? "Approver" : "Reviewer") + '<input type="text" id="' + (action === "approve" ? "approver-name" : "reviewer-name") + '" data-field="actor" value="' + esc(edits.actor ?? "Support agent") + '" maxlength="80" required></label>' + note + '</div>' +
+    '<div class="controls"><button type="submit" data-action="' + action + '" class="' + (state.rejecting ? "reject-button" : "primary") + '">' + actionLabel + icon("arrow") +
+    '</button><button type="button" class="text-button" id="reject-toggle">' + (state.rejecting ? "Cancel rejection" : "Reject draft") + '</button></div></form>';
+}
+function renderReply(t) {
+  const edits = state.edits.get(t.id);
+  const fields = edits?.version === t.version ? edits : {};
+  const review = t.status === "needs_human_review" ?
+    '<div class="callout"><strong>' + icon("review") + 'Specialist review required</strong><ul>' + t.escalation_reasons.map((s) => '<li>' + esc(s) + '</li>').join("") + '</ul></div>' :
+    t.human_reviewed && t.status === "awaiting_approval" ? '<div class="receipt"><strong>' + icon("closed") + 'Reviewed by ' + esc(t.reviewed_by) + '</strong><p>' + esc(t.review_note) + '</p></div>' : "";
+  return '<div class="detail-body">' + review + '<div class="work-area"><section><div class="draft-head"><h3 class="small-title"><label for="reply-text">Reply draft</label></h3>' + icon("edit") +
+    '</div><textarea class="draft-text" id="reply-text" data-field="reply" required maxlength="6000" ' + (isClosed(t) ? "readonly" : "") + '>' + esc(fields.reply ?? t.final_reply ?? t.draft) +
+    '</textarea><p class="note">' + (isClosed(t) ? 'Final recorded reply' : 'Edits are recorded when you submit a decision.') + '</p></section>' +
+    '<section><div class="source-head"><h3 class="small-title">' + icon("book") + 'Policy evidence</h3><span class="count">' + t.evidence.length + '</span></div>' + renderSources(t) +
+    '</section></div></div>' + renderDecision(t, fields);
+}
+function renderActivity(events) {
+  return '<div class="detail-body"><ol class="timeline">' + [...events].reverse().map((event) =>
+    '<li><details><summary>' + esc(eventLabels[event.type] || event.type) + '<time datetime="' + esc(event.timestamp) + '">' + esc(time(event.timestamp, true)) +
+    '</time></summary><pre>' + esc(JSON.stringify(event.details, null, 2)) + '</pre></details></li>'
+  ).join("") + '</ol></div>';
+}
+function renderDetail() {
+  const ticket = active();
   if (!ticket) {
-    $("#ticket-detail").innerHTML = "<div class=\"empty-state panel\"><div class=\"empty-mark\">R</div><h2>Choose a ticket to review</h2><p>Start with a sample in the queue or triage a new synthetic ticket above.</p></div>";
+    $("#ticket-detail").innerHTML = '<p class="empty">Select another queue filter or create a ticket to begin.</p>';
     return;
   }
-  const isFinished = ticket.status === "written_to_mock" || ticket.status === "rejected";
-  const canApprove = ticket.status === "awaiting_approval" && (!ticket.needs_human || ticket.human_reviewed);
-  const statusClass = esc(ticket.status);
-  const escalation = ticket.needs_human ? "<div class=\"escalation-box\"><div class=\"escalation-title\"><span>⚑</span> Hold for a person</div><ul class=\"escalation-list\">" + ticket.escalation_reasons.map((reason) => "<li>" + esc(reason) + "</li>").join("") + "</ul></div>" : "";
-  const completion = ticket.status === "written_to_mock" ?
-    "<div class=\"approval-complete\"><span class=\"approval-complete-icon\">✓</span><span>Approved by <strong>" + esc(ticket.approved_by) + "</strong> · local mock reference <strong>" + esc(ticket.mock_reference) + "</strong></span></div>" :
-    ticket.status === "rejected" ? "<div class=\"approval-complete\"><span class=\"approval-complete-icon\">×</span><span>Draft rejected by <strong>" + esc(ticket.reviewed_by) + "</strong>; no mock ticket was written.</span></div>" : "";
-  const approval = isFinished ? "" :
-    "<div class=\"approval-row\"><div class=\"approval-copy\"><strong>Human approval</strong><span>One explicit action writes to the local mock system.</span></div>" +
-    "<div class=\"approval-actions\"><label class=\"sr-only\" for=\"approver-name\">Approver name</label><input class=\"approve-name\" id=\"approver-name\" value=\"Support agent\" maxlength=\"80\" placeholder=\"Approver name\" " + (ticket.status === "needs_human_review" ? "disabled" : "") + ">" +
-    "<button type=\"button\" data-action=\"approve\" class=\"button button-approve\" " + (canApprove ? "" : "disabled") + ">Approve &amp; write <span aria-hidden=\"true\">→</span></button>" +
-    "<button type=\"button\" data-action=\"reject\" class=\"button button-reject\">Reject</button></div>" +
-    "<div class=\"rejection-form\"><label class=\"sr-only\" for=\"reject-note\">Reason for rejecting draft</label><input id=\"reject-note\" class=\"rejection-note\" maxlength=\"1000\" placeholder=\"Reason if rejecting (required)\"></div>" +
-    (!canApprove ? "<div class=\"approval-note\">" + (ticket.status === "needs_human_review" ? "A specialist review is required before approval." : "This ticket is not in the approval stage.") + "</div>" : "") + "</div>";
-
-  $("#ticket-detail").innerHTML = "<article class=\"detail-card panel\"><div class=\"detail-main\"><div class=\"detail-topline\"><div><div class=\"ticket-kicker\"><span class=\"ticket-id\">" + esc(ticket.id) + "</span><span>·</span><span>Created " + esc(formatClock(ticket.created_at)) + "</span></div><h2 class=\"detail-title\">" + esc(ticket.subject) + "</h2></div><span class=\"status-badge " + statusClass + "\">" + esc(prettyStatus(ticket.status)) + "</span></div>" +
-    "<div class=\"detail-meta\"><span class=\"meta-tag\">" + esc(ticket.category_label) + "</span><span class=\"ticket-urgency urgency-" + esc(ticket.urgency) + "\">" + esc(ticket.urgency) + " urgency</span><span class=\"meta-tag confidence-tag\">Route confidence " + Math.round(ticket.confidence * 100) + "%</span></div>" +
-    "<div class=\"original-ticket\">" + esc(ticket.text) + "</div></div>" + escalation +
-    "<section class=\"detail-section\"><div class=\"detail-section-heading\"><h3>Evidence from the demo knowledge base</h3><span class=\"evidence-count\">" + ticket.evidence.length + " SOURCE" + (ticket.evidence.length === 1 ? "" : "S") + "</span></div><div class=\"evidence-list\">" + renderEvidence(ticket) + "</div></section>" +
-    "<section class=\"detail-section draft-section\"><div class=\"draft-label-row\"><label class=\"draft-label\" for=\"reply-text\">Reply draft</label><span class=\"draft-caption\">Editable before approval · cites [1] above</span></div><textarea id=\"reply-text\" class=\"reply-textarea\" maxlength=\"6000\" " + (isFinished ? "readonly" : "") + ">" + esc(ticket.final_reply || ticket.draft) + "</textarea></section>" +
-    renderReview(ticket) + approval + completion + "</article>";
-  if (ticket.status === "needs_human_review") {
-    const reviewForm = $("#review-form");
-    if (reviewForm) reviewForm.addEventListener("submit", submitReview);
-  }
+  const events = ticketEvents(ticket.id);
+  const ranking = Object.entries(ticket.topic_scores || {}).filter(([, score]) => score > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const matched = ranking.length ? ranking.map(([topic, score]) => esc(topic.replace(/_/g, " ")) + " · " + score).join("; ") : "No topic phrase matched";
+  $("#ticket-detail").innerHTML = '<header class="detail-header"><div class="detail-top"><div class="ticket-line"><strong>' + esc(ticket.id) + '</strong><span>·</span><time datetime="' + esc(ticket.created_at) + '">' + esc(time(ticket.created_at, true)) +
+    '</time></div>' + badge(ticket.status) + '</div><h2>' + esc(ticket.category_label) + '</h2><span class="urgency ' + esc(ticket.urgency) + '">' + esc(ticket.urgency) +
+    ' urgency</span><p class="classification-note">' + esc(ticket.urgency_reason) + '</p><details class="rule-details"><summary>Why this route?</summary><p>Rule-match score: ' + esc(ticket.confidence) + ' · heuristic, not a probability.</p><p>Matched topics: ' + matched + '</p></details><blockquote class="customer" aria-label="Customer request">' + esc(ticket.text) + '</blockquote></header>' +
+    '<div class="tabs" role="group" aria-label="Ticket view"><button data-tab="reply" aria-pressed="' + (state.tab === "reply") + '">Review workspace</button><button data-tab="activity" aria-pressed="' + (state.tab === "activity") + '">' + icon("history") + 'Activity <span class="count">' + events.length + '</span></button></div>' +
+    (state.tab === "reply" ? renderReply(ticket) : renderActivity(events));
 }
 
-function eventContent(event) {
-  const d = event.details || {};
-  if (event.type === "ticket.received") return "Ticket text" + (d.ticket_text ? "<span class=\"audit-quote\">" + esc(d.ticket_text) + "</span>" : "");
-  if (event.type === "triage.completed") return esc(d.topic) + " · " + esc(d.urgency) + " urgency · " + (d.needs_human ? "human review flagged" : "no escalation rule matched");
-  if (event.type === "evidence.retrieved") return d.evidence && d.evidence.length ? d.evidence.map((item, index) => "[" + (index + 1) + "] " + esc(item.title) + " (" + esc(item.source_ref) + ")").join("<br>") : "No approved source matched.";
-  if (event.type === "draft.created") return "Draft saved · approval pending<span class=\"audit-quote\">" + esc(d.draft) + "</span>";
-  if (event.type === "human.review.completed") return "Reviewed by " + esc(d.reviewer) + " · " + esc(d.note) + (d.reply ? "<span class=\"audit-quote\">" + esc(d.reply) + "</span>" : "");
-  if (event.type === "approval.granted") return "Approved by " + esc(d.approver) + (d.human_reviewed ? " after specialist review" : "") + "<span class=\"audit-quote\">" + esc(d.reply) + "</span>";
-  if (event.type === "mock_ticket.written") return "Saved as " + esc(d.reference) + " in the local mock system.";
-  if (event.type === "approval.rejected") return "Rejected by " + esc(d.reviewer) + " · " + esc(d.reason) + " · mock action not written." + (d.reply ? "<span class=\"audit-quote\">" + esc(d.reply) + "</span>" : "");
-  return esc(JSON.stringify(d));
+function renderEvaluation(report) {
+  const m = report.metrics;
+  const metric = (key) => m[key]?.rate == null ? "n/a" : Math.round(m[key].rate * 100) + "%";
+  const counts = (key) => {
+    const value = m[key] || {};
+    if (value.supported !== undefined) return value.supported + "/" + value.eligible;
+    if (value.correct !== undefined) return value.correct + "/" + (value.eligible ?? value.total);
+    return value.eligible !== undefined ? value.supported + "/" + value.eligible :
+      value.with_expected_source !== undefined ? value.covered + "/" + value.with_expected_source :
+      value.true_positive !== undefined ? value.true_positive + "/" + (value.true_positive + (key === "escalation_precision" ? value.false_positive : value.false_negative)) :
+      value.correct + "/" + value.total;
+  };
+  const cards = [
+    ["Topic routing", "routing_accuracy"], ["Urgency", "urgency_accuracy"],
+    ["Supported answers", "supported_answer_rate"], ["Citation relevance", "citation_relevance"],
+    ["Citation coverage", "citation_coverage"], ["Escalation precision", "escalation_precision"],
+    ["Escalation recall", "escalation_recall"],
+  ];
+  const misses = report.cases.filter((item) => !item.topic_correct || !item.urgency_correct || !item.escalation_correct ||
+    !item.citation_relevant || !item.citation_coverage || !item.answer_supported);
+  $("#view-evaluation").innerHTML = '<div class="results">' + cards.map(([label, key]) =>
+    '<article class="result-card"><span>' + esc(label) + '</span><strong>' + esc(metric(key)) + '</strong><small>' + esc(counts(key)) + ' labeled cases</small></article>'
+  ).join("") + '</div><section class="panel eval-cases"><h2>Labeled evaluation</h2><p class="muted">' + esc(report.dataset_note) + ' ' + report.case_count + ' synthetic development examples.</p>' +
+    '<div class="table-wrap"><table><thead><tr><th>Case</th><th>Expected topic</th><th>Predicted</th><th>Urgency</th><th>Review</th><th>Source support</th></tr></thead><tbody>' +
+    report.cases.map((item) => '<tr><td class="case-id">' + esc(item.id) + '</td><td>' + esc(item.expected_topic) + '</td><td class="' + (item.topic_correct ? 'pass' : 'miss') + '">' + esc(item.predicted_topic) + '</td>' +
+      '<td class="' + (item.urgency_correct ? 'pass' : 'miss') + '">' + esc(item.predicted_urgency) + '</td><td class="' + (item.escalation_correct ? 'pass' : 'miss') + '">' + (item.predicted_escalation ? 'Review' : 'Routine') + '</td>' +
+      '<td class="' + (item.answer_supported && item.citation_relevant && item.citation_coverage ? 'pass' : 'miss') + '">' +
+      (item.expected_supported ? (item.answer_supported && item.citation_relevant && item.citation_coverage ? 'Supported and cited' : 'Miss') : (item.cited_sources?.length ? 'Unexpected claim' : 'Abstained')) + '</td></tr>'
+    ).join("") + '</tbody></table></div><p class="note">' + misses.length + ' cases have at least one miss. These examples are not an independent holdout and do not establish real-world performance.</p></section>';
 }
-
-function eventTitle(type) {
-  return ({
-    "ticket.received": "Ticket received",
-    "triage.completed": "Triage completed",
-    "evidence.retrieved": "Evidence attached",
-    "draft.created": "Reply drafted",
-    "human.review.completed": "Human review completed",
-    "approval.granted": "Approval recorded",
-    "mock_ticket.written": "Mock action written",
-    "approval.rejected": "Draft rejected",
-  })[type] || type.replaceAll(".", " ");
+function renderLibrary(items, plugins) {
+  $("#view-library").innerHTML = '<div class="library-grid">' + items.map((item) =>
+    '<article class="library-card"><small>' + esc(item.id) + '</small><h3>' + esc(item.title) + '</h3><p>' + esc(item.excerpt || "Synthetic policy excerpt is available in the source record.") + '</p><p class="note">Source: ' + esc(item.source_ref) + '</p></article>'
+  ).join("") + '</div><section class="panel plugin-panel"><div class="section-heading"><h2>Active plugins</h2><span class="count">' + plugins.length + '</span></div><div class="plugin-list">' + plugins.map((plugin) =>
+    '<article><span class="tag">' + esc(plugin.kind) + '</span><strong>' + esc(plugin.name) + '</strong><small>v' + esc(plugin.version) + '</small><p>' + esc(plugin.description) + '</p></article>'
+  ).join("") + '</div><p class="note">Plugins are trusted Python objects injected by the application owner. ResolveDesk does not load arbitrary files or credentials from disk.</p></section><p class="note">Synthetic policy examples only. Retrieval uses transparent local keyword rules; a human must verify applicability.</p>';
 }
-
-function renderAudit() {
-  const ticket = activeTicket();
-  if (!ticket) {
-    $("#audit-subtitle").textContent = "Choose a ticket to inspect its history.";
-    $("#audit-list").innerHTML = "<div class=\"audit-empty\">Ticket events will appear here as the work moves from draft to decision.</div>";
-    return;
-  }
-  const events = state.data.audit.filter((item) => item.ticket_id === ticket.id).slice().reverse();
-  $("#audit-subtitle").textContent = ticket.id + " · " + events.length + " recorded events";
-  $("#audit-list").innerHTML = events.length ? events.map((event) => {
-    const eventClass = "event-" + event.type.replaceAll(".", "_");
-    return "<article class=\"audit-event " + esc(eventClass) + "\"><span class=\"audit-event-marker\"></span><div class=\"audit-event-header\"><span class=\"audit-event-title\">" + esc(eventTitle(event.type)) + "</span><time class=\"audit-event-time\" datetime=\"" + esc(event.timestamp) + "\">" + esc(formatClock(event.timestamp)) + "</time></div><div class=\"audit-event-body\">" + eventContent(event) + "</div></article>";
-  }).join("") : "<div class=\"audit-empty\">No events recorded.</div>";
-}
-
-function metricCard(label, data) {
-  if (!data) return "";
-  const rate = data.rate == null ? "—" : Math.round(data.rate * 100) + "%";
-  let fraction = "";
-  if (data.correct != null) fraction = data.correct + "/" + (data.total != null ? data.total : data.eligible);
-  else if (data.supported != null) fraction = data.supported + "/" + data.eligible;
-  else if (data.covered != null) fraction = data.covered + "/" + data.with_expected_source;
-  else if (data.true_positive != null) fraction = data.true_positive + "/" + (data.true_positive + (data.false_negative || 0));
-  return "<div class=\"metric-card\"><span class=\"metric-label\">" + esc(label) + "</span><div class=\"metric-value\">" + rate + " <small>" + esc(fraction) + "</small></div></div>";
-}
-
-function renderEvaluation() {
-  if (!state.data || !state.data.evaluation) return;
-  const evaluation = state.data.evaluation;
-  const metrics = evaluation.metrics;
-  $("#evaluation-metrics").innerHTML = [
-    metricCard("Correct routing", metrics.routing_accuracy),
-    metricCard("Urgency accuracy", metrics.urgency_accuracy),
-    metricCard("Answers supported by source", metrics.supported_answer_rate),
-    metricCard("Citation relevance", metrics.citation_relevance),
-    metricCard("Citation coverage", metrics.citation_coverage),
-    metricCard("Escalation recall", metrics.escalation_recall),
-  ].join("");
-  const rows = evaluation.cases.map((item) => {
-    const routeOk = item.topic_correct;
-    const urgencyOk = item.urgency_correct;
-    const escalationOk = item.escalation_correct;
-    const citationsOk = item.citation_relevant && item.citation_coverage;
-    const answerOk = item.answer_supported;
-    return "<tr><td>" + esc(item.id) + "</td><td class=\"" + (routeOk ? "case-ok" : "case-miss") + "\">" + (routeOk ? "✓ " : "× ") + esc(item.predicted_topic) + "</td><td class=\"" + (urgencyOk ? "case-ok" : "case-miss") + "\">" + (urgencyOk ? "✓ " : "× ") + esc(item.predicted_urgency) + "</td><td class=\"" + (citationsOk ? "case-ok" : "case-miss") + "\">" + (citationsOk ? "✓" : "×") + "</td><td class=\"" + (escalationOk ? "case-ok" : "case-miss") + "\">" + (escalationOk ? "✓" : "×") + "</td><td class=\"" + (answerOk ? "case-ok" : "case-miss") + "\">" + (answerOk ? "✓" : "×") + "</td></tr>";
-  }).join("");
-  $("#evaluation-detail").innerHTML = "<p class=\"eval-disclosure\">" + esc(evaluation.dataset_note) + " Citation relevance checks that the cited source matches the labeled source; coverage checks that the expected source was retrieved. Escalation precision: " + Math.round((metrics.escalation_precision.rate || 0) * 100) + "% (" + metrics.escalation_precision.true_positive + "/" + (metrics.escalation_precision.true_positive + metrics.escalation_precision.false_positive) + ").</p><div class=\"case-table-wrap\"><table class=\"case-table\"><thead><tr><th>Case</th><th>Route</th><th>Urgency</th><th>Citation</th><th>Escalation</th><th>Supported</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
-}
-
 function render() {
-  if (!state.data) return;
-  if (!state.selectedId || !state.data.tickets.some((ticket) => ticket.id === state.selectedId)) {
-    state.selectedId = state.data.tickets.length ? state.data.tickets[0].id : null;
-  }
+  renderSummary();
   renderQueue();
-  renderTicketDetail();
-  renderAudit();
-  renderEvaluation();
+  renderDetail();
+  renderEvaluation(state.data.evaluation);
+  renderLibrary(state.data.knowledge_base, state.data.plugins || []);
+  const names = { inbox: "Inbox", evaluation: "Evaluation", library: "Policy library" };
+  $("#crumb").textContent = names[state.view];
+  $("#page-title").textContent = state.view === "inbox" ? "Operations inbox" : state.view === "evaluation" ? "Evaluation results" : "Policy library";
+  $("#page-description").textContent = state.view === "inbox" ? "Review incoming requests, policy evidence and reply drafts." :
+    state.view === "evaluation" ? "Inspect labeled synthetic examples, misses and benchmark limits." : "Browse the synthetic policy passages used to ground drafts.";
+  $("#view-inbox").hidden = state.view !== "inbox";
+  $("#view-evaluation").hidden = state.view !== "evaluation";
+  $("#view-library").hidden = state.view !== "library";
+  document.querySelectorAll("nav [data-view]").forEach((button) => {
+    if (button.dataset.view === state.view) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
 }
-
-async function loadState(selectId) {
-  const data = await api("/api/state");
-  state.data = data;
-  if (selectId) state.selectedId = selectId;
-  render();
-}
-
-async function mutate(action) {
-  if (state.busy) return;
-  state.busy = true;
+async function loadState({ preserveError = false } = {}) {
   try {
-    await action();
+    const data = await api("/api/state");
+    state.data = data;
+    render();
+    if (!preserveError) showError("");
   } catch (error) {
-    toast(error.message || "Something went wrong.", true);
+    showError(error.message || "Could not load ResolveDesk. Check that the local server is running, then refresh.");
+  }
+}
+function requestKey() {
+  return globalThis.crypto?.randomUUID ? crypto.randomUUID() : "rd-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+}
+async function submitDecision(form) {
+  const ticket = active();
+  if (!ticket || state.busy) return;
+  const action = form.dataset.decision;
+  const reply = $("#reply-text")?.value ?? ticket.final_reply;
+  const body = { expected_version: ticket.version, reply };
+  if (action === "review") {
+    body.reviewer = $("#reviewer-name").value;
+    body.note = $("#review-note").value;
+  } else if (action === "approve") body.approver = $("#approver-name").value;
+  else {
+    body.reviewer = $("#reviewer-name")?.value || "Support agent";
+    body.reason = $("#reject-note").value;
+  }
+  state.busy = true;
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  button.textContent = action === "approve" ? "Writing to local mock…" : "Saving decision…";
+  try {
+    await api("/api/tickets/" + encodeURIComponent(ticket.id) + "/" + action, body, requestKey());
+    state.edits.delete(ticket.id);
+    await loadState();
+    notify(action === "approve" ? "Approved reply recorded in the local mock system." : action === "review" ? "Specialist review recorded. Separate approval is still required." : "Draft rejected; no mock write was made.");
+  } catch (error) {
+    if (error.code === "version_conflict") await loadState({ preserveError: true });
+    showError(error.message);
   } finally {
     state.busy = false;
+    if (state.data) render();
   }
 }
 
-async function submitReview(event) {
-  event.preventDefault();
-  const ticket = activeTicket();
-  if (!ticket) return;
-  await mutate(async () => {
-    const result = await api("/api/tickets/" + encodeURIComponent(ticket.id) + "/review", {
-      method: "POST",
-      body: JSON.stringify({
-        reviewer: $("#reviewer-name").value,
-        note: $("#review-note").value,
-        reply: $("#reply-text").value,
-      }),
-    });
-    await loadState(result.ticket.id);
-    toast("Human review saved. Approve separately to write to the mock system.");
-  });
-}
-
-async function approveTicket() {
-  const ticket = activeTicket();
-  if (!ticket) return;
-  await mutate(async () => {
-    const result = await api("/api/tickets/" + encodeURIComponent(ticket.id) + "/approve", {
-      method: "POST",
-      body: JSON.stringify({ approver: $("#approver-name").value, reply: $("#reply-text").value }),
-    });
-    await loadState(result.ticket.id);
-    toast("Approved and written to the local mock ticket system.");
-  });
-}
-
-async function rejectTicket() {
-  const ticket = activeTicket();
-  if (!ticket) return;
-  await mutate(async () => {
-    const result = await api("/api/tickets/" + encodeURIComponent(ticket.id) + "/reject", {
-      method: "POST",
-      body: JSON.stringify({ reviewer: $("#approver-name") ? $("#approver-name").value : "Support agent", reason: $("#reject-note").value, reply: $("#reply-text").value }),
-    });
-    await loadState(result.ticket.id);
-    toast("Draft rejected. No mock ticket was written.");
-  });
-}
-
+document.addEventListener("click", async (event) => {
+  const target = event.target.closest("button");
+  if (!target) return;
+  if (target.dataset.view) {
+    state.view = target.dataset.view;
+    render();
+  } else if (target.dataset.filter) {
+    state.filter = target.dataset.filter;
+    render();
+  } else if (target.dataset.ticket) {
+    selectTicket(target.dataset.ticket);
+    renderQueue();
+    renderDetail();
+  } else if (target.dataset.tab) {
+    state.tab = target.dataset.tab;
+    renderDetail();
+  } else if (target.id === "refresh-button") {
+    await loadState();
+    notify("Workspace refreshed.");
+  } else if (target.id === "new-ticket") {
+    $("#intake-error").textContent = "";
+    $("#intake").showModal();
+    $("#ticket-input").focus();
+  } else if (target.id === "close-intake" || target.id === "cancel-intake") {
+    $("#intake").close();
+  } else if (target.id === "sample-button") {
+    $("#ticket-input").value = "Where can I download a receipt for my last payment?";
+    $("#char-count").textContent = $("#ticket-input").value.length + " / 4,000";
+  } else if (target.id === "reject-toggle") {
+    state.rejecting = !state.rejecting;
+    renderDetail();
+  }
+});
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (target.id === "search") {
+    state.query = target.value;
+    renderQueue();
+    renderDetail();
+  } else if (target.id === "ticket-input") {
+    $("#char-count").textContent = target.value.length.toLocaleString() + " / 4,000";
+  } else if (target.dataset.field) rememberEdit(target);
+});
+$("#filter").addEventListener("change", (event) => {
+  state.filter = event.target.value;
+  render();
+});
+$("#ticket-detail").addEventListener("submit", (event) => {
+  if (event.target.id === "decision-form") {
+    event.preventDefault();
+    submitDecision(event.target);
+  }
+});
 $("#intake-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const input = $("#ticket-input");
-  const text = input.value.trim();
-  if (!text) return;
-  await mutate(async () => {
-    const result = await api("/api/triage", { method: "POST", body: JSON.stringify({ text }) });
-    input.value = "";
-    $("#char-count").textContent = "0 / 4,000";
-    await loadState(result.ticket.id);
-    toast(result.ticket.needs_human ? "Triage complete. This case is held for a person." : "Triage complete. Review the evidence and draft.");
-  });
-});
-
-$("#ticket-input").addEventListener("input", (event) => {
-  $("#char-count").textContent = event.target.value.length.toLocaleString() + " / 4,000";
-});
-
-$("#sample-button").addEventListener("click", () => {
-  $("#ticket-input").value = "The return label is missing and the item arrived last week. Can you tell me where to find the return instructions?";
-  $("#ticket-input").dispatchEvent(new Event("input", { bubbles: true }));
-  $("#ticket-input").focus();
-});
-
-$("#refresh-button").addEventListener("click", () => mutate(async () => {
-  await loadState();
-  toast("Queue refreshed.");
-}));
-
-document.body.addEventListener("click", (event) => {
-  const selectButton = event.target.closest("[data-select-ticket]");
-  if (selectButton) {
-    state.selectedId = selectButton.dataset.selectTicket;
-    render();
+  const text = $("#ticket-input").value.trim();
+  if (text.length < 4) {
+    $("#intake-error").textContent = "Enter at least 4 characters.";
     return;
   }
-  const actionButton = event.target.closest("[data-action]");
-  if (!actionButton || actionButton.disabled) return;
-  if (actionButton.dataset.action === "approve") approveTicket();
-  if (actionButton.dataset.action === "reject") rejectTicket();
+  const button = $("#triage-button");
+  button.disabled = true;
+  $("#intake-error").textContent = "";
+  try {
+    const result = await api("/api/triage", { text }, requestKey());
+    state.filter = "all";
+    state.selected = result.ticket.id;
+    state.edits.clear();
+    $("#intake").close();
+    $("#intake-form").reset();
+    $("#char-count").textContent = "0 / 4,000";
+    await loadState();
+    state.selected = result.ticket.id;
+    render();
+    notify("Ticket triaged. Check the review flag and evidence before proceeding.");
+  } catch (error) {
+    $("#intake-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
-
-$("#eval-toggle").addEventListener("click", (event) => {
-  const detail = $("#evaluation-detail");
-  const expanded = event.currentTarget.getAttribute("aria-expanded") === "true";
-  detail.hidden = expanded;
-  event.currentTarget.setAttribute("aria-expanded", String(!expanded));
-  event.currentTarget.innerHTML = expanded ? "View details <span>⌄</span>" : "Hide details <span>⌃</span>";
+$("#intake").addEventListener("click", (event) => {
+  if (event.target === $("#intake")) $("#intake").close();
 });
-
-loadState().catch((error) => {
-  $("#queue").innerHTML = "<div class=\"audit-empty\">Could not load the local demo: " + esc(error.message) + "</div>";
-  $("#ticket-detail").innerHTML = "<div class=\"empty-state panel\"><div class=\"empty-mark\">!</div><h2>Start the local server</h2><p>From the project folder, run <code>python3 server.py</code>, then reload this page.</p></div>";
-  $("#evaluation-metrics").innerHTML = "";
-  toast("Local API did not respond. Start server.py and refresh.", true);
-});
+loadState();
