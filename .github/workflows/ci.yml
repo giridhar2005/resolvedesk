@@ -1,0 +1,46 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.13"]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile source
+        run: python -m compileall -q server.py storage.py plugins.py benchmark.py tests
+
+      - name: Run API and benchmark tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Reproduce development evaluation
+        run: python server.py --eval
+
+      - name: Score synthetic stress development set
+        run: python benchmark.py
+
+      - name: Score separately authored synthetic evaluation set
+        run: python benchmark.py --dataset data/challenge_cases_v2.json
