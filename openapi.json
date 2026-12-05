@@ -1,0 +1,154 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ResolveDesk Local Demo API",
+    "version": "1.0.0",
+    "description": "Same-origin API for the local synthetic support-ticket demo. It binds to loopback and has no authentication or production helpdesk integration. Use synthetic ticket content only."
+  },
+  "servers": [{ "url": "http://127.0.0.1:8000", "description": "Local-only default listener" }],
+  "tags": [
+    { "name": "Workspace", "description": "Health, queue, audit and evaluation reads" },
+    { "name": "Tickets", "description": "Ticket triage and human decisions" }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Workspace"], "summary": "Check local service and SQLite readiness", "responses": {
+          "200": { "description": "Ready", "content": { "application/json": { "schema": { "type": "object", "required": ["status", "storage"], "properties": { "status": { "const": "ok" }, "storage": { "const": "sqlite" } } } } } }
+        }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "tags": ["Workspace"], "summary": "Read the local queue and configured demo data", "responses": {
+          "200": { "description": "Workspace snapshot", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkspaceState" } } } },
+          "503": { "$ref": "#/components/responses/StorageError" }
+        }
+      }
+    },
+    "/api/evaluation": {
+      "get": {
+        "tags": ["Workspace"], "summary": "Read deterministic synthetic evaluation results", "responses": {
+          "200": { "description": "Evaluation summary and case details", "content": { "application/json": { "schema": { "type": "object" } } } }
+        }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "tags": ["Workspace"], "summary": "Read audit events", "parameters": [{ "name": "ticket_id", "in": "query", "required": false, "schema": { "type": "string", "pattern": "^RD-[0-9]+$" } }], "responses": {
+          "200": {
+            "description": "Events in sequence order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["events"],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/AuditEvent" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/triage": {
+      "post": {
+        "tags": ["Tickets"], "summary": "Classify a synthetic ticket, retrieve evidence and create a draft", "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 4000 } }, "additionalProperties": false } } } }, "responses": {
+          "201": {
+            "description": "Ticket and draft created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket"],
+                  "properties": { "ticket": { "$ref": "#/components/schemas/Ticket" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidRequest" }, "403": { "$ref": "#/components/responses/LoopbackOnly" }, "409": { "$ref": "#/components/responses/IdempotencyConflict" }, "415": { "$ref": "#/components/responses/UnsupportedMediaType" }, "500": { "$ref": "#/components/responses/StorageError" }
+        }
+      }
+    },
+    "/api/tickets/{ticket_id}/review": {
+      "post": {
+        "tags": ["Tickets"], "summary": "Record required specialist review; does not write a ticket", "parameters": [{ "$ref": "#/components/parameters/TicketId" }, { "$ref": "#/components/parameters/IdempotencyKey" }], "requestBody": { "$ref": "#/components/requestBodies/Review" }, "responses": {
+          "200": { "$ref": "#/components/responses/TicketUpdated" }, "400": { "$ref": "#/components/responses/InvalidRequest" }, "403": { "$ref": "#/components/responses/LoopbackOnly" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/DecisionConflict" }, "415": { "$ref": "#/components/responses/UnsupportedMediaType" }, "500": { "$ref": "#/components/responses/StorageError" }
+        }
+      }
+    },
+    "/api/tickets/{ticket_id}/approve": {
+      "post": {
+        "tags": ["Tickets"],
+        "summary": "Approve the reply and write once to the local mock destination",
+        "parameters": [
+          { "$ref": "#/components/parameters/TicketId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Approval" },
+        "responses": {
+          "200": {
+            "description": "Approval and local mock write recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket", "mock_write"],
+                  "properties": {
+                    "ticket": { "$ref": "#/components/schemas/Ticket" },
+                    "mock_write": { "type": "object" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidRequest" },
+          "403": { "$ref": "#/components/responses/LoopbackOnly" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/DecisionConflict" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "500": { "$ref": "#/components/responses/StorageError" }
+        }
+      }
+    },
+    "/api/tickets/{ticket_id}/reject": {
+      "post": {
+        "tags": ["Tickets"], "summary": "Reject a draft and record a reason without a mock write", "parameters": [{ "$ref": "#/components/parameters/TicketId" }, { "$ref": "#/components/parameters/IdempotencyKey" }], "requestBody": { "$ref": "#/components/requestBodies/Rejection" }, "responses": {
+          "200": { "$ref": "#/components/responses/TicketUpdated" }, "400": { "$ref": "#/components/responses/InvalidRequest" }, "403": { "$ref": "#/components/responses/LoopbackOnly" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/DecisionConflict" }, "415": { "$ref": "#/components/responses/UnsupportedMediaType" }, "500": { "$ref": "#/components/responses/StorageError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "TicketId": { "name": "ticket_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^RD-[0-9]+$" } },
+      "IdempotencyKey": { "name": "Idempotency-Key", "in": "header", "required": false, "description": "1–128 character retry key. Replaying the same key and request returns the original response; reusing it for another request returns 409.", "schema": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$" } }
+    },
+    "requestBodies": {
+      "Review": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reviewer", "note"], "properties": { "reviewer": { "type": "string", "maxLength": 80 }, "note": { "type": "string", "minLength": 8, "maxLength": 1000 }, "reply": { "type": "string", "maxLength": 6000 }, "expected_version": { "type": "integer", "minimum": 1 } } } } } },
+      "Approval": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["approver"], "properties": { "approver": { "type": "string", "maxLength": 80 }, "reply": { "type": "string", "maxLength": 6000 }, "expected_version": { "type": "integer", "minimum": 1 } } } } } },
+      "Rejection": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reviewer", "reason"], "properties": { "reviewer": { "type": "string", "maxLength": 80 }, "reason": { "type": "string", "minLength": 1, "maxLength": 1000 }, "reply": { "type": "string", "maxLength": 6000 }, "expected_version": { "type": "integer", "minimum": 1 } } } } } }
+    },
+    "schemas": {
+      "Ticket": { "type": "object", "description": "Ticket record returned by the local demo. Fields may evolve; see the implementation for additional evidence and audit metadata.", "required": ["id", "version", "text", "status", "category", "urgency", "draft", "final_reply"], "properties": { "id": { "type": "string" }, "version": { "type": "integer" }, "text": { "type": "string" }, "status": { "type": "string", "enum": ["needs_human_review", "awaiting_approval", "written_to_mock", "rejected"] }, "category": { "type": "string" }, "urgency": { "type": "string", "enum": ["low", "medium", "high"] }, "draft": { "type": "string" }, "final_reply": { "type": "string" }, "evidence": { "type": "array", "items": { "type": "object" } }, "needs_human": { "type": "boolean" } } },
+      "AuditEvent": { "type": "object", "required": ["id", "ticket_id", "type", "timestamp"], "properties": { "id": { "type": "string" }, "ticket_id": { "type": "string" }, "type": { "type": "string" }, "timestamp": { "type": "string", "format": "date-time" }, "details": { "type": "object" } } },
+      "WorkspaceState": { "type": "object", "required": ["tickets", "audit", "mock_writes", "knowledge_base", "evaluation", "plugins"], "properties": { "tickets": { "type": "array", "items": { "$ref": "#/components/schemas/Ticket" } }, "audit": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } }, "mock_writes": { "type": "array", "items": { "type": "object" } }, "knowledge_base": { "type": "array", "items": { "type": "object" } }, "evaluation": { "type": "object" }, "plugins": { "type": "array", "items": { "type": "object" } } } },
+      "Error": { "type": "object", "required": ["error", "code"], "properties": { "error": { "type": "string" }, "code": { "type": "string" } } }
+    },
+    "responses": {
+      "InvalidRequest": { "description": "Malformed JSON, missing fields, invalid values or oversized input", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "LoopbackOnly": { "description": "Host or origin is not permitted by the local-only server", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "Ticket or route was not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "DecisionConflict": { "description": "Stale version or invalid workflow transition", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "IdempotencyConflict": { "description": "Idempotency key was reused for a different request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "UnsupportedMediaType": { "description": "Mutations require application/json", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "StorageError": { "description": "Local database operation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "TicketUpdated": { "description": "Ticket state transition completed", "content": { "application/json": { "schema": { "type": "object", "required": ["ticket"], "properties": { "ticket": { "$ref": "#/components/schemas/Ticket" } } } } } }
+    }
+  }
+}
