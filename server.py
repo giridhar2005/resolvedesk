@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 8865)
-Total output lines: 754
-
 #!/usr/bin/env python3
 """ResolveDesk: a local, evidence-backed support triage demo."""
 
@@ -322,7 +319,151 @@ def _score_case(case: dict, knowledge_base: list[dict], plugins=None) -> dict:
         "escalation_correct": analysis["needs_human"] == bool(case["expected_escalation"]),
         "expected_sources": sorted(expected_docs),
         "retrieved_sources": sorted(actual_docs),
-        "citation_relevant"…1865 tokens truncated…ort}", f"127.0.0.1:{port}"}
+        "citation_relevant": citation_is_relevant if expected_supported else not analysis["claims"],
+        "citation_coverage": citations_cover_expected if expected_supported else not analysis["claims"],
+        "expected_supported": expected_supported,
+        "cited_sources": sorted({claim["doc_id"] for claim in analysis["claims"]}),
+        "answer_supported": supported if expected_supported else not analysis["claims"],
+        "draft": analysis["draft"],
+        "escalation_reasons": analysis["escalation_reasons"],
+    }
+
+
+def _rate(numerator: int, denominator: int):
+    return None if denominator == 0 else round(numerator / denominator, 4)
+
+
+def evaluate_dataset(eval_cases: list[dict], knowledge_base: list[dict], plugins=None) -> dict:
+    details = [_score_case(case, knowledge_base, plugins) for case in eval_cases]
+    count = len(details)
+    supported_cases = [item for item in details if item["expected_supported"]]
+    source_cases = [item for item in details if item["expected_sources"]]
+    tp = sum(1 for item in details if item["expected_escalation"] and item["predicted_escalation"])
+    fp = sum(1 for item in details if not item["expected_escalation"] and item["predicted_escalation"])
+    fn = sum(1 for item in details if item["expected_escalation"] and not item["predicted_escalation"])
+    tn = count - tp - fp - fn
+    return {
+        "dataset": "synthetic_labeled_v1",
+        "dataset_note": "All examples are synthetic. Results describe this rule-based demo baseline, not production helpdesk performance.",
+        "case_count": count,
+        "metrics": {
+            "routing_accuracy": {"correct": sum(item["topic_correct"] for item in details), "total": count, "rate": _rate(sum(item["topic_correct"] for item in details), count)},
+            "urgency_accuracy": {"correct": sum(item["urgency_correct"] for item in details), "total": count, "rate": _rate(sum(item["urgency_correct"] for item in details), count)},
+            "supported_answer_rate": {"supported": sum(item["answer_supported"] for item in supported_cases), "eligible": len(supported_cases), "rate": _rate(sum(item["answer_supported"] for item in supported_cases), len(supported_cases))},
+            "citation_relevance": {"correct": sum(item["citation_relevant"] for item in supported_cases), "eligible": len(supported_cases), "rate": _rate(sum(item["citation_relevant"] for item in supported_cases), len(supported_cases))},
+            "citation_coverage": {"covered": sum(item["citation_coverage"] for item in source_cases), "with_expected_source": len(source_cases), "rate": _rate(sum(item["citation_coverage"] for item in source_cases), len(source_cases))},
+            "escalation_precision": {"true_positive": tp, "false_positive": fp, "rate": _rate(tp, tp + fp)},
+            "escalation_recall": {"true_positive": tp, "false_negative": fn, "rate": _rate(tp, tp + fn)},
+            "escalation_confusion": {"true_positive": tp, "false_positive": fp, "false_negative": fn, "true_negative": tn},
+            "unsupported_claim_cases": sum(1 for item in details if item["expected_supported"] and not item["answer_supported"]),
+        },
+        "cases": details,
+    }
+
+
+def _record(work, ticket_id: str, event_type: str, details: dict) -> None:
+    work.append_event({
+        "timestamp": utc_now(),
+        "ticket_id": ticket_id,
+        "type": event_type,
+        "details": details,
+    })
+
+
+def _subject(ticket_text: str) -> str:
+    first_line = re.sub(r"\s+", " ", ticket_text.strip().splitlines()[0])
+    return first_line if len(first_line) <= 92 else first_line[:89].rstrip() + "..."
+
+
+def _add_ticket(work, text: str, knowledge_base: list[dict], source: str = "manual", plugins=None) -> dict:
+    now = utc_now()
+    analysis = create_analysis(text, knowledge_base, plugins)
+    ticket_id = work.next_ticket_id()
+    ticket = {
+        "id": ticket_id,
+        "version": 1,
+        "subject": _subject(text),
+        "text": text,
+        "created_at": now,
+        "source": source,
+        "category": analysis["category"],
+        "category_label": analysis["category_label"],
+        "topic_scores": analysis["topic_scores"],
+        "confidence": analysis["confidence"],
+        "urgency": analysis["urgency"],
+        "urgency_reason": analysis["urgency_reason"],
+        "needs_human": analysis["needs_human"],
+        "escalation_reasons": analysis["escalation_reasons"],
+        "evidence": analysis["evidence"],
+        "claims": analysis["claims"],
+        "draft": analysis["draft"],
+        "final_reply": analysis["draft"],
+        "reply_origin": "rule_based_draft",
+        "human_reviewed": False,
+        "reviewed_by": None,
+        "review_note": None,
+        "approved_by": None,
+        "approved_at": None,
+        "mock_reference": None,
+        "status": "needs_human_review" if analysis["needs_human"] else "awaiting_approval",
+    }
+    work.insert_ticket(ticket)
+    _record(work, ticket_id, "ticket.received", {"subject": ticket["subject"], "source": source, "ticket_text": text})
+    _record(work, ticket_id, "triage.completed", {
+        "topic": ticket["category"], "urgency": ticket["urgency"],
+        "confidence": ticket["confidence"], "needs_human": ticket["needs_human"],
+        "escalation_reasons": ticket["escalation_reasons"],
+    })
+    _record(work, ticket_id, "evidence.retrieved", {"evidence": ticket["evidence"]})
+    _record(work, ticket_id, "draft.created", {
+        "draft": ticket["draft"], "claims": ticket["claims"], "evidence_ids": [item["doc_id"] for item in ticket["evidence"]],
+        "approval": "pending", "mock_action": "not_written",
+    })
+    return ticket
+
+
+KNOWLEDGE_BASE = read_json(DATA_DIR / "knowledge_base.json")
+EVALUATION_CASES = read_json(DATA_DIR / "evaluation_cases.json")
+
+
+class RequestError(Exception):
+    def __init__(self, status, message, code="request_error"):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+def _check_version(ticket, body):
+    if "expected_version" in body:
+        version = body["expected_version"]
+        if type(version) is not int or version < 1:
+            raise RequestError(400, "expected_version must be a positive integer.")
+        if ticket["version"] != version:
+            raise RequestError(409, "This ticket changed. Refresh before deciding.", "version_conflict")
+
+
+class ResolveDeskHandler(BaseHTTPRequestHandler):
+    server_version = "ResolveDesk/2.0"
+
+    def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, status: int, value: dict) -> None:
+        encoded = json.dumps(value, ensure_ascii=True).encode("utf-8")
+        self._send_bytes(status, encoded, "application/json; charset=utf-8")
+
+    def _local_host(self):
+        port = self.server.server_port
+        hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
         if port == 80:
             hosts.update(("localhost", "127.0.0.1"))
         return self.headers.get("Host", "").lower() in hosts
