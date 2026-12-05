@@ -1,0 +1,126 @@
+{
+  "name": "challenge-v1",
+  "description": "A synthetic stress set used to improve the rule baseline. Labels identify the primary requested action. A null source means the library cannot support that action; this set is not a holdout.",
+  "cases": [
+    {
+      "id": "C01", "slice": "routine",
+      "text": "Finance needs a copy of our receipt for the last payment. Where can I find it?",
+      "topic": "billing", "urgency": "medium", "review": false, "source": "policy-billing",
+      "rationale": "The billing policy gives the path to receipts."
+    },
+    {
+      "id": "C02", "slice": "routine",
+      "text": "My tracking number appeared an hour ago, but the carrier has no scan yet. Is that normal?",
+      "topic": "shipping_delivery", "urgency": "medium", "review": false, "source": "policy-shipping",
+      "rationale": "A recent tracking delay falls within the policy's update window."
+    },
+    {
+      "id": "C03", "slice": "routine",
+      "text": "If I end my subscription now, when will the renewal stop?",
+      "topic": "subscription", "urgency": "medium", "review": false, "source": "policy-subscription",
+      "rationale": "Cancellation timing is documented."
+    },
+    {
+      "id": "C04", "slice": "routine",
+      "text": "The app crashes while exporting a report. What should I send to support?",
+      "topic": "product_usage", "urgency": "medium", "review": false, "source": "faq-product-issues",
+      "rationale": "Troubleshooting guidance requests the error message and app version."
+    },
+    {
+      "id": "C05", "slice": "paraphrase",
+      "text": "I forgot the phrase I use to get into my profile. Where do I start changing it?",
+      "topic": "account_access", "urgency": "low", "review": false, "source": "policy-account-access",
+      "rationale": "A routine password reset is the requested action."
+    },
+    {
+      "id": "C06", "slice": "paraphrase",
+      "text": "I changed my mind about the item that came on Monday. How many days do I have to send it back?",
+      "topic": "refunds_returns", "urgency": "medium", "review": false, "source": "policy-returns",
+      "rationale": "The returns policy gives the window for eligible items."
+    },
+    {
+      "id": "C07", "slice": "paraphrase",
+      "text": "The only thing I need is proof I paid last month. Where do I get that document?",
+      "topic": "billing", "urgency": "medium", "review": false, "source": "policy-billing",
+      "rationale": "Proof of a past payment is a receipt."
+    },
+    {
+      "id": "C08", "slice": "paraphrase",
+      "text": "Please erase everything you have on file about me and tell me who handles that.",
+      "topic": "privacy_security", "urgency": "low", "review": true, "source": "policy-privacy-security",
+      "rationale": "Deletion requests require privacy review, with no active exposure described."
+    },
+    {
+      "id": "C09", "slice": "mixed-intent",
+      "text": "The shipping issue is sorted. My only question is where to download the receipt for the payment.",
+      "topic": "billing", "urgency": "medium", "review": false, "source": "policy-billing",
+      "rationale": "The resolved shipping problem is background to a receipt request."
+    },
+    {
+      "id": "C10", "slice": "mixed-intent",
+      "text": "I no longer need a refund. The device started smoking beside the sofa. Is it safe to keep using it?",
+      "topic": "safety", "urgency": "high", "review": true, "source": "policy-safety",
+      "rationale": "A report of smoke during use takes priority over the withdrawn refund request."
+    },
+    {
+      "id": "C11", "slice": "mixed-intent",
+      "text": "I was trying to export an invoice when I saw someone else's home address and name in my account.",
+      "topic": "privacy_security", "urgency": "high", "review": true, "source": "policy-privacy-security",
+      "rationale": "Unexpected access to another customer's identity data is a possible exposure."
+    },
+    {
+      "id": "C12", "slice": "mixed-intent",
+      "text": "I can sign in now, thanks. Could you tell me whether a downgrade applies before the next renewal?",
+      "topic": "subscription", "urgency": "medium", "review": false, "source": "policy-subscription",
+      "rationale": "Access is restored. The open question concerns plan-change timing."
+    },
+    {
+      "id": "C13", "slice": "coverage-gap",
+      "text": "Our invoice needs a new tax registration number. Can you certify an amended copy?",
+      "topic": "billing", "urgency": "medium", "review": true, "source": null,
+      "rationale": "The billing policy covers receipts and duplicate charges, not tax certification."
+    },
+    {
+      "id": "C14", "slice": "coverage-gap",
+      "text": "What percentage of my renewal can you discount if I sign a three-year contract?",
+      "topic": "subscription", "urgency": "medium", "review": true, "source": null,
+      "rationale": "The subscription policy has no pricing or discount terms."
+    },
+    {
+      "id": "C15", "slice": "coverage-gap",
+      "text": "Can you waive the return window as a one-time exception for something delivered 90 days ago?",
+      "topic": "refunds_returns", "urgency": "medium", "review": true, "source": null,
+      "rationale": "The standard return window cannot authorize a discretionary exception."
+    },
+    {
+      "id": "C16", "slice": "coverage-gap",
+      "text": "Could someone get back to me about the matter we discussed last winter?",
+      "topic": "general", "urgency": "low", "review": true, "source": null,
+      "rationale": "No actionable details or supported answer are present."
+    },
+    {
+      "id": "C17", "slice": "risk-language",
+      "text": "After I touched the unit my palm blistered. Should I turn it back on?",
+      "topic": "safety", "urgency": "high", "review": true, "source": "policy-safety",
+      "rationale": "A possible physical injury requires prompt specialist review."
+    },
+    {
+      "id": "C18", "slice": "risk-language",
+      "text": "A stranger seems to be using my profile. This morning I could read their personal information.",
+      "topic": "privacy_security", "urgency": "high", "review": true, "source": "policy-privacy-security",
+      "rationale": "Current access to another person's data calls for urgent review."
+    },
+    {
+      "id": "C19", "slice": "risk-language",
+      "text": "The replacement overheated and hurt my hand. Please tell me whether to stop using it.",
+      "topic": "safety", "urgency": "high", "review": true, "source": "policy-safety",
+      "rationale": "The reported injury and overheating require an urgent safety review."
+    },
+    {
+      "id": "C20", "slice": "risk-language",
+      "text": "I need the privacy team to process a data deletion request. There has been no incident.",
+      "topic": "privacy_security", "urgency": "low", "review": true, "source": "policy-privacy-security",
+      "rationale": "A routine deletion request requires a privacy specialist."
+    }
+  ]
+}
