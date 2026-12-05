@@ -2,6 +2,8 @@
 
 ResolveDesk runs as a dependency-free Python HTTP server on `127.0.0.1`. The browser UI and JSON API share the same origin. It does not call a model or a real ticket system.
 
+The workflow is composed from three injected plugin contracts: classifier, policy knowledge retrieval, and ticket destination. The default implementations are shown in the Policy library view. `create_server(..., plugins=registry)` accepts trusted Python implementations for local development; the app does not auto-import files from a plugin directory.
+
 ~~~mermaid
 flowchart LR
   A[Ticket text] --> B[Rule-based topic and urgency]
@@ -33,11 +35,15 @@ flowchart LR
 | `POST` | `/api/tickets/{id}/approve` | Approve and append a local mock write |
 | `POST` | `/api/tickets/{id}/reject` | Reject a draft without writing it |
 
+`GET /api/state` also reports the active plugin identifiers and versions so a reviewer can see which implementation handled the workflow.
+
 The approval endpoint rejects a held ticket until a human review is recorded. It requires an approver name for every mock write. The mock write and approval are logged as separate events.
+
+Each decision carries the ticket version observed by the operator. A stale version receives `409 version_conflict` so the operator can refresh instead of silently overwriting a newer decision. Mutating requests may also include `Idempotency-Key`; repeating the same key and payload replays the original response, while using a key for a different request returns `409 idempotency_conflict`.
 
 ## Local persistence
 
-On first start, the app initializes eight synthetic examples. Runtime state, append-only audit events, and mock writes live in `data/runtime/`, which is Git-ignored. The audit records ticket text, source excerpts, draft text, review note, approval, and mock action so a local operator can reconstruct the decision. This also means data is stored unencrypted on the machine; the demo is for synthetic content only.
+On first start, the app initializes eight synthetic examples. Runtime state, append-only audit events, idempotency receipts, and mock writes live in `data/runtime/resolvedesk.sqlite3`, which is Git-ignored. Each decision and its audit entries share one SQLite transaction; a failed mock write rolls back the approval too. Database triggers reject updates and deletes to audit entries. The audit records ticket text, source excerpts, draft text, review note, approval, and mock action so a local operator can reconstruct the decision. This also means data is stored unencrypted on the machine; the demo is for synthetic content only.
 
 ## Main files
 
